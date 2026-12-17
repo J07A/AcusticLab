@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Room Lab / Decay</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      background: #091320;
+      color: #e4edf7;
+      font: 15px/1.55 system-ui;
+      margin: auto;
+      max-width: 1250px;
+      padding: 3vw;
+    }
+    h1,
+    h2 {
+      letter-spacing: -0.04em;
+      margin: 0 0 15px;
+    }
+    h2 {
+      font-size: 19px;
+    }
+    span,
+    summary,
+    strong {
+      color: #63dec6;
+    }
+    small,
+    p {
+      color: #acc0d6;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 18px;
+    }
+    section {
+      background: #101f31;
+      padding: 20px;
+      border: 1px solid #21384e;
+      border-radius: 16px;
+      margin: 12px 0;
+      min-width: 0;
+      overflow: auto;
+    }
+    input,
+    button,
+    select {
+      font: inherit;
+      padding: 7px;
+      background: #182f47;
+      color: white;
+      border: 1px solid #37536c;
+      border-radius: 7px;
+      max-width: 100%;
+      margin: 4px 0;
+    }
+    button,
+    summary {
+      cursor: pointer;
+    }
+    button:hover,
+    .primary {
+      background: #65dfcb;
+      color: #072236;
+    }
+    input[type="number"] {
+      width: 85px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    table {
+      font: 13px monospace;
+      width: 100%;
+      border-collapse: collapse;
+    }
+    td,
+    th {
+      padding: 9px;
+      text-align: left;
+      border-bottom: 1px solid #264056;
+    }
+    canvas {
+      width: 100%;
+      background: #091727;
+      border-radius: 10px;
+    }
+    #status {
+      white-space: pre-wrap;
+      color: #ffce89;
+    }
+    details {
+      margin: 12px 0;
+    }
+    meter {
+      width: 100%;
+    }
+    @media (max-width: 850px) {
+      main {
+        display: block;
+      }
+    }
+  </style>
+  <h1>Room Lab <span>/ Decay</span></h1>
+  <small>v1.0 beta · Offline acoustic measurements</small>
+  <main>
+    <aside>
+      <section>
+        <h2>Session</h2>
+        <input id="venue" placeholder="Venue name" /><select id="occupancy">
+          <option>Empty</option>
+          <option>Partial</option>
+          <option>Full</option>
+        </select>
+        <p>
+          Use one occupancy condition per session. Record 1–10 isolated events.
+          Prefer unprocessed 48 kHz WAV, quiet lead-in and at least 8–10 seconds
+          of tail. Avoid clipping. For claps, switch off the PA. For better bass
+          excitation use a known sweep through the PA.
+        </p>
+        <input id="files" type="file" multiple accept="audio/*" />
+        <button class="primary" id="analyze">Analyze session</button>
+        <button id="save">Export profile</button>
+        <div id="status" role="status"></div>
+      </section>
+      <section>
+        <h2>Reference sweep</h2>
+        <label
+          >Start Hz<input
+            id="start"
+            type="number"
+            value="20"
+            min="10"
+            max="10000"
+        /></label>
+        <label
+          >End Hz<input
+            id="end"
+            type="number"
+            value="20000"
+            min="100"
+            max="22000"
+        /></label>
+        <label
+          >Duration s<input
+            id="duration"
+            type="number"
+            min="2"
+            max="30"
+            value="10"
+        /></label>
+        <label
+          >Tail s<input id="tail" type="number" min="2" max="30" value="10"
+        /></label>
+        <label
+          >Output dBFS<input
+            id="level"
+            type="number"
+            min="-60"
+            max="-6"
+            value="-24"
+        /></label>
+        <button id="generate">Generate WAV</button>
+        <p>Or load the matching dry sweep with no room sound.</p>
+        <input type="file" id="reference" accept="audio/*" />
+        <div id="refName"></div>
+      </section>
+      <section>
+        <h2>Live capture</h2>
+        <button id="devices">Enable audio devices</button>
+        <div>
+          Input
+          <select id="input"></select>
+        </div>
+        <label
+          >Channel<input id="channel" type="number" min="1" max="64" value="1"
+        /></label>
+        <div>
+          Output
+          <select id="output"></select>
+        </div>
+        <label
+          >Output channel<input
+            id="outCh"
+            type="number"
+            min="1"
+            max="64"
+            value="1"
+        /></label>
+        <meter id="meter" min="-90" max="0" value="-90"></meter
+        ><small id="track"></small>
+        <p>
+          Start with PA gain down. Verify routing before playback. Input
+          monitoring is disabled. If channels are missing, route through your
+          DAW and import WAV.
+        </p>
+        <button id="test">Test tone</button>
+        <button id="clap">Record clap</button>
+        <button id="sweep">Run sweep</button>
+        <button id="stop">Finish clap</button>
+        <button id="abort">Abort / release</button>
+      </section>
+    </aside>
+    <div style="min-width: 0">
+      <section>
+        <h2>Recordings</h2>
+        <div id="list">
+          Add audio to begin. Choose the method and channel for each take.
+        </div>
+      </section>
+      <section>
+        <h2>Reverberation time <span>· seconds</span></h2>
+        <select id="resolution">
+          <option>Octave</option>
+          <option>Third octave</option>
+        </select>
+        <select id="take">
+          <option>Session median</option>
+        </select>
+        <canvas id="graph" width="1000" height="330"></canvas>
+        <p>
+          Click a band to inspect its energy decay. RT uses T30 when available,
+          then T20. EDT is reported separately. Dashes indicate insufficient
+          evidence.
+        </p>
+        <table>
+          <thead id="head"></thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <h2 id="caption">Energy decay</h2>
+        <canvas id="curve" width="1000" height="310"></canvas>
+        <details>
+          <summary>Analysis assumptions</summary>
+          Experimental filters use two cascaded bandpass biquads. Reverse energy
+          integration subtracts estimated stationary tail noise and ends near
+          the noise floor. Fits use 0 to −10, −5 to −25 and −5 to −35 dB, with
+          10 dB noise margin and R² ≥ 0.95. SNR compares peak short-window
+          energy with tail noise. Check late reflections, multiple claps, very
+          short decays, bass filter ringing and changing noise manually. Sweep
+          inversion uses regularized spectral division. Use matching sample
+          clocks. Results require validation against REW. Raw audio stays in
+          memory until closed. Save each capture and reference separately.
+        </details>
+      </section>
+    </div>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const value = (id) => +$(id).value;
+    const records = [],
+      refs = [];
+    let ctx,
+      stream,
+      node,
+      source,
+      recording,
+      timer,
+      selected = 0;
+    const oct = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000],
+      third = [
+        20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500,
+        630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000,
+        10000, 12500, 16000, 20000,
+      ];
+    const specs = [
+      ["Broadband", 0],
+      ...oct.map((f) => ["Octave", f]),
+      ...third.map((f) => ["Third octave", f]),
+    ];
+    const message = (t) => ($("status").textContent = t);
+    function action(id, fn) {
+      $(id).onclick = async () => {
+        try {
+          await fn();
+        } catch (e) {
+          message(e.message);
+        }
+      };
+    }
+    function download(name, data) {
+      let link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([data]));
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+    }
+    function wav(name, x, rate) {
+      let buf = new ArrayBuffer(44 + x.length * 3),
+        view = new DataView(buf);
+      for (let [i, s] of [
+        [0, "RIFF"],
+        [8, "WAVEfmt "],
+        [36, "data"],
+      ])
+        for (let j = 0; j < s.length; j++)
+          view.setUint8(i + j, s.charCodeAt(j));
+      for (let [i, n] of [
+        [4, buf.byteLength - 8],
+        [16, 16],
+        [24, rate],
+        [28, rate * 3],
+        [40, x.length * 3],
+      ])
+        view.setUint32(i, n, true);
+      for (let [i, n] of [
+        [20, 1],
+        [22, 1],
+        [32, 3],
+        [34, 24],
+      ])
+        view.setUint16(i, n, true);
+      x.forEach((v, i) => {
+        let n = Math.round(Math.max(-1, Math.min(1, v)) * 8388607);
+        for (let j = 0; j < 3; j++) view.setUint8(44 + 3 * i + j, n >> (8 * j));
+      });
+      download(name + ".wav", buf);
+    }
+    function makeSweep(rate = 48000) {
+      for (let id of ["start", "end", "duration", "level", "tail"])
+        if (!$(id).checkValidity() || !value(id))
+          throw Error("Check sweep parameters");
+      let low = value("start"),
+        high = value("end"),
+        seconds = value("duration"),
+        amp = 10 ** (value("level") / 20);
+      if (low >= high || high >= rate / 2) throw Error("Invalid sweep range");
+      let x = new Float32Array(rate * (1 + seconds + value("tail"))),
+        k = seconds / Math.log(high / low);
+      for (let i = 0; i < rate * seconds; i++) {
+        let t = i / rate;
+        x[rate + i] =
+          amp *
+          Math.sin(2 * Math.PI * low * k * Math.expm1(t / k)) *
+          Math.min(1, t * 100, (seconds - t) * 100);
+      }
+      return {
+        x,
+        low,
+        high,
+        rate,
+        seconds,
+        name: "Sweep-" + low + "-" + high + "-" + seconds + "s-" + Date.now(),
+      };
+    }
+    function register(ref) {
+      refs.push(ref);
+      $("refName").textContent = ref.name;
+      render();
+    }
+    action("generate", () => {
+      let ref = makeSweep();
+      register(ref);
+      wav(ref.name, ref.x, ref.rate);
+    });
+    async function decode(file) {
+      let audio = await new OfflineAudioContext(1, 1, 48000).decodeAudioData(
+        await file.arrayBuffer(),
+      );
+      return {
+        name: file.name,
+        channels: Array.from({ length: audio.numberOfChannels }, (_, i) =>
+          audio.getChannelData(i),
+        ),
+        rate: audio.sampleRate,
+      };
+    }
+    $("reference").onchange = async (e) => {
+      try {
+        let r = await decode(e.target.files[0]);
+        register({
+          name: r.name,
+          x: r.channels[0],
+          rate: r.rate,
+          low: 0,
+          high: 24000,
+        });
+      } catch (err) {
+        message(err.message);
+      }
+    };
+    function add(r) {
+      if (records.length >= 10) throw Error("Maximum 10 recordings");
+      records.push({
+        method: "Clap",
+        ch: 0,
+        ref: refs.length - 1,
+        onset: "",
+        notes: "",
+        included: true,
+        excluded: [],
+        ...r,
+      });
+      render();
+    }
+    $("files").onchange = async (e) => {
+      for (let f of e.target.files)
+        try {
+          add(await decode(f));
+          if (!/\.wav$/i.test(f.name))
+            message("Check compression and processing on imported files.");
+        } catch (err) {
+          message(err.message);
+        }
+      e.target.value = "";
+    };
+    function render() {
+      $("list").replaceChildren();
+      $("take").length = 1;
+      records.forEach((r, i) => {
+        let box = document.createElement("details");
+        box.open = true;
+        box.innerHTML =
+          '<summary></summary>Use <input type=checkbox> <select></select> Channel <select></select> Reference <select></select><br>Onset s <input type=number min=0 step=.001 placeholder=Auto> <input placeholder="Source / mic position · notes"> <button>Save WAV</button> <button>Remove</button>';
+        box.querySelector("summary").textContent =
+          r.name +
+          " · " +
+          (r.channels[0].length / r.rate).toFixed(1) +
+          " s · " +
+          r.rate +
+          " Hz processing";
+        let inputs = box.querySelectorAll("input");
+        inputs[0].checked = r.included;
+        inputs[0].onchange = (e) => {
+          r.included = e.target.checked;
+          display();
+        };
+        inputs[1].value = r.onset;
+        inputs[1].onchange = (e) => {
+          r.onset = e.target.value;
+          r.data = null;
+          display();
+        };
+        inputs[2].value = r.notes;
+        inputs[2].oninput = (e) => (r.notes = e.target.value);
+        box.querySelectorAll("select").forEach((el, j) => {
+          let key = ["method", "ch", "ref"][j];
+          [
+            ["Clap", "Sweep"],
+            r.channels.map((_, i) => i + 1),
+            refs.map((x) => x.name),
+          ][j].forEach((t) => el.add(new Option(t)));
+          el.selectedIndex = j ? r[key] : Number(r.method === "Sweep");
+          el.onchange = () => {
+            r[key] = j ? el.selectedIndex : el.value;
+            r.data = null;
+            display();
+          };
+        });
+        let buttons = box.querySelectorAll("button");
+        buttons[0].onclick = () => wav(r.name, r.channels[r.ch], r.rate);
+        buttons[1].onclick = () => {
+          records.splice(i, 1);
+          render();
+        };
+        $("list").append(box);
+        $("take").add(new Option(r.name));
+      });
+      display();
+    }
+    function fft(a, b, invert) {
+      let n = a.length;
+      for (let i = 1, j = 0; i < n; i++) {
+        let bit = n >> 1;
+        while (j & bit) {
+          j ^= bit;
+          bit >>= 1;
+        }
+        j ^= bit;
+        if (i < j) {
+          [a[i], a[j]] = [a[j], a[i]];
+          [b[i], b[j]] = [b[j], b[i]];
+        }
+      }
+      for (let size = 2; size <= n; size *= 2) {
+        let phase = ((invert ? 2 : -2) * Math.PI) / size,
+          co = Math.cos(phase),
+          si = Math.sin(phase);
+        for (let start = 0; start < n; start += size) {
+          let u = 1,
+            v = 0;
+          for (let i = start; i < start + size / 2; i++) {
+            let j = i + size / 2,
+              re = u * a[j] - v * b[j],
+              im = u * b[j] + v * a[j];
+            a[j] = a[i] - re;
+            b[j] = b[i] - im;
+            a[i] += re;
+            b[i] += im;
+            let next = u * co - v * si;
+            v = u * si + v * co;
+            u = next;
+          }
+        }
+      }
+      if (invert)
+        for (let i = 0; i < n; i++) {
+          a[i] /= n;
+          b[i] /= n;
+        }
+    }
+    function invertSweep(x, ref, rate) {
+      if (!ref || ref.rate !== rate)
+        throw Error("Select matching sweep and processing rate");
+      let n = 2 ** Math.ceil(Math.log2(x.length + ref.x.length));
+      if (n > 16777216) throw Error("Trim recording first");
+      let [a, b, c, d] = Array.from({ length: 4 }, () => new Float64Array(n));
+      a.set(x);
+      c.set(ref.x);
+      fft(a, b, false);
+      fft(c, d, false);
+      let peak = 0;
+      for (let i = 0; i < n; i++) peak = Math.max(peak, c[i] ** 2 + d[i] ** 2);
+      if (!peak) throw Error("Silent reference");
+      for (let i = 0; i < n; i++) {
+        let den = c[i] ** 2 + d[i] ** 2 + peak * 1e-6;
+        let real = (a[i] * c[i] + b[i] * d[i]) / den;
+        b[i] = (b[i] * c[i] - a[i] * d[i]) / den;
+        a[i] = real;
+      }
+      fft(a, b, true);
+      let last = ref.x.length - 1;
+      while (last > 0 && Math.abs(ref.x[last]) < 1e-6) last--;
+      let length = x.length - last;
+      if (length < rate * 0.5) throw Error("Missing sweep tail");
+      let offset = Math.min(rate, Math.floor(last / 2));
+      return Float32Array.from(
+        { length: length + offset },
+        (_, i) => a[(n + i - offset) % n],
+      );
+    }
+    function filtered(x, f, rate, third) {
+      if (!f) return x;
+      let y = x.slice(),
+        w = (2 * Math.PI * f) / rate,
+        alpha = Math.sin(w) / (2 * (third ? 4.32 : 1.414)),
+        gain = alpha / (1 + alpha),
+        a = (2 * Math.cos(w)) / (1 + alpha),
+        b = (alpha - 1) / (1 + alpha);
+      for (let pass = 0; pass < 2; pass++) {
+        let x1 = 0,
+          x2 = 0,
+          y1 = 0,
+          y2 = 0;
+        for (let i = 0; i < y.length; i++) {
+          let v = y[i],
+            out = gain * (v - x2) + a * y1 + b * y2;
+          x2 = x1;
+          x1 = v;
+          y2 = y1;
+          y1 = out;
+          y[i] = out;
+        }
+      }
+      return y;
+    }
+    function fit(points, from, to) {
+      let n = 0,
+        x = 0,
+        y = 0,
+        xx = 0,
+        yy = 0,
+        xy = 0;
+      for (let [t, l] of points)
+        if (l <= from && l >= to) {
+          n++;
+          x += t;
+          y += l;
+          xx += t * t;
+          yy += l * l;
+          xy += t * l;
+        }
+      let slope = (n * xy - x * y) / (n * xx - x * x),
+        r2 = (n * xy - x * y) ** 2 / ((n * xx - x * x) * (n * yy - y * y));
+      if (n < 8 || !(r2 >= 0.95) || !(slope < -1) || points.at(-1)[1] > to)
+        return null;
+      return { time: -60 / slope, r2, from, to };
+    }
+    function analyzeBand(x, rate, f, third) {
+      let step = Math.max(1, Math.round(rate * 0.002)),
+        n = Math.floor(x.length / step);
+      if (n < 200) return { reason: "Short tail" };
+      let y = filtered(x, f, rate, third),
+        e = new Float64Array(n);
+      let peak = 0,
+        index = 0;
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < step; j++) e[i] += y[i * step + j] ** 2;
+        if (e[i] > peak) {
+          peak = e[i];
+          index = i;
+        }
+      }
+      if (f) {
+        let total = 0,
+          band = 0;
+        for (let i = 0; i < x.length; i++) {
+          total += x[i] * x[i];
+          band += y[i] * y[i];
+        }
+        if (band < total * 1e-5) return { reason: "Weak excitation" };
+      }
+      let noise =
+        e.slice(-Math.ceil(n * 0.15)).reduce((a, b) => a + b, 0) /
+        Math.ceil(n * 0.15);
+      if (!peak || index > n * 0.5) return { reason: "Weak or late peak" };
+      let snr = 10 * Math.log10(peak / Math.max(noise, peak * 1e-14));
+      if (snr < 20) return { snr, reason: "Low SNR" };
+      let sum = 0,
+        points = [];
+      for (let i = Math.floor(n * 0.85); i >= 0; i--) {
+        sum += e[i] - noise;
+        if (sum > 0) points.push([(i * step) / rate, sum]);
+      }
+      points.reverse();
+      let total = points[0]?.[1];
+      if (!total) return { reason: "Noise" };
+      let cutoff = Math.max(noise * 10 * 25, total * 1e-10);
+      let stop = points.findIndex((v) => v[1] < cutoff);
+      if (stop >= 0) points.length = stop;
+      for (let pair of points) pair[1] = 10 * Math.log10(pair[1] / total);
+      let edt = fit(points, 0, -10),
+        t20 = snr >= 35 && fit(points, -5, -25),
+        t30 = snr >= 45 && fit(points, -5, -35);
+      let best = t30 || t20;
+      let reason = !best
+        ? "Insufficient linear decay"
+        : f && best.time * f < (third ? 25 : 8)
+          ? "Filter limit"
+          : "";
+      return {
+        snr,
+        edt: edt?.time,
+        t20: t20?.time,
+        t30: t30?.time,
+        rt: reason ? null : best.time,
+        method: reason ? "" : t30 ? "T30" : "T20",
+        r2: best?.r2,
+        reason,
+        points: points.filter(
+          (_, i) => i % Math.max(1, Math.ceil(points.length / 600)) === 0,
+        ),
+      };
+    }
+    function processTake(r) {
+      let x = r.channels[r.ch],
+        rate = r.rate,
+        ref = r.method === "Sweep" ? refs[r.ref] : null;
+      if (x.some((v) => Math.abs(v) >= 0.99999)) throw Error("Clipped samples");
+      if (r.method === "Sweep") x = invertSweep(x, ref, rate);
+      let peak = 0;
+      for (let v of x) peak = Math.max(peak, Math.abs(v));
+      if (!peak) throw Error("Silence");
+      if (!ref && r.onset === "") {
+        let first = x.findIndex((v) => Math.abs(v) >= peak * 0.5);
+        if (
+          x
+            .slice(first + Math.floor(rate * 0.35))
+            .some((v) => Math.abs(v) >= peak * 0.65)
+        )
+          throw Error("Possible multiple impulses. Trim to one event.");
+      }
+      let onset =
+        r.onset === ""
+          ? x.findIndex((v) => Math.abs(v) >= peak * 0.25)
+          : Math.round(+r.onset * rate);
+      if (onset < 0 || onset >= x.length) throw Error("Invalid onset");
+      x = x.slice(onset, onset + rate * 30);
+      return specs.map(([kind, f]) => {
+        let ratio = 2 ** (kind === "Octave" ? 0.5 : 1 / 6);
+        if (
+          f &&
+          (f * ratio > rate / 2 ||
+            (ref && (f / ratio < ref.low || f * ratio > ref.high)))
+        )
+          return { reason: "Outside bandwidth" };
+        return analyzeBand(x, rate, f, kind === "Third octave");
+      });
+    }
+    action("analyze", async () => {
+      for (let r of records) {
+        message("Analyzing " + r.name);
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        try {
+          r.data = processTake(r);
+        } catch (err) {
+          r.data = specs.map(() => ({ reason: err.message }));
+        }
+      }
+      message("Select each recording to review quality and exclusions.");
+      display();
+    });
+    function aggregate(i) {
+      let rows = records
+        .filter((r) => r.included && !r.excluded[i] && r.data?.[i].rt)
+        .map((r) => r.data[i]);
+      let values = rows.map((b) => b.rt).sort((a, b) => a - b),
+        n = values.length;
+      return {
+        rt: n
+          ? (values[Math.floor(n / 2)] + values[Math.floor((n - 1) / 2)]) / 2
+          : null,
+        count: n,
+        spread: n ? values[n - 1] - values[0] : null,
+        methods: rows.map((b) => b.method),
+      };
+    }
+    const fmt = (n) => (Number.isFinite(n) ? n.toFixed(2) : "—");
+    function display() {
+      let record = records[$("take").selectedIndex - 1],
+        indices = specs
+          .map((_, i) => i)
+          .filter((i) => !i || specs[i][0] === $("resolution").value);
+      let g = $("graph").getContext("2d");
+      g.clearRect(0, 0, 1000, 330);
+      $("rows").replaceChildren();
+      $("head").innerHTML = record
+        ? "<tr><th>Use<th>Hz<th>EDT<th>T20<th>T30<th>SNR dB<th>R²<th>Result"
+        : "<tr><th>Hz<th>RT s<th>Valid takes<th>Range Δ s";
+      let results = indices.map((i) =>
+          record ? record.data?.[i] || {} : aggregate(i),
+        ),
+        max = Math.max(1, ...results.map((b) => b.rt || 0));
+      indices.forEach((i, j) => {
+        let b = results[j],
+          tr = document.createElement("tr"),
+          name = specs[i][1] || "All";
+        let cells = record
+          ? [
+              "",
+              name,
+              ...[b.edt, b.t20, b.t30, b.snr, b.r2].map(fmt),
+              b.reason || b.method || "—",
+            ]
+          : [name, fmt(b.rt), b.count, fmt(b.spread)];
+        cells.forEach((t) => (tr.insertCell().textContent = t));
+        if (record) {
+          let box = document.createElement("input");
+          box.type = "checkbox";
+          box.checked = !record.excluded[i];
+          box.onchange = () => (record.excluded[i] = !box.checked);
+          tr.cells[0].append(box);
+        }
+        tr.style.cursor = "pointer";
+        tr.onclick = () => {
+          selected = i;
+          drawCurve();
+        };
+        $("rows").append(tr);
+        let w = 960 / indices.length,
+          x = 20 + j * w,
+          h = (245 * (b.rt || 0)) / max;
+        g.fillStyle = "#61deca";
+        g.fillRect(x, 280 - h, w * 0.68, h);
+        g.font = "16px system-ui";
+        g.fillStyle = "#dfedff";
+        if (indices.length < 15 || j % 3 === 0) {
+          g.fillText(name, x, 310);
+          g.fillText(fmt(b.rt), x, 268 - h);
+        }
+      });
+      drawCurve();
+    }
+    function drawCurve() {
+      let g = $("curve").getContext("2d");
+      g.clearRect(0, 0, 1000, 310);
+      let rows = $("take").selectedIndex
+        ? [records[$("take").selectedIndex - 1]]
+        : records;
+      let end = Math.max(
+        0.1,
+        ...rows.map((r) => r.data?.[selected]?.points?.at(-1)?.[0] || 0),
+      );
+      $("caption").textContent =
+        (specs[selected][1] || "Broadband") +
+        " · 0–" +
+        end.toFixed(2) +
+        " s · decay dB";
+      g.font = "16px system-ui";
+      for (let d of [0, 5, 10, 25, 35, 50]) {
+        g.fillStyle = "#acbed3";
+        g.fillText(-d, 4, 22 + d * 5);
+        g.fillStyle = "#29425c";
+        g.fillRect(40, 16 + d * 5, 945, 1);
+      }
+      rows.forEach((r, j) => {
+        g.strokeStyle = "hsl(" + ((165 + j * 47) % 360) + " 80% 65%)";
+        g.lineWidth = 3;
+        g.beginPath();
+        for (let [t, d] of r.data?.[selected]?.points || [])
+          g.lineTo(40 + (t / end) * 945, 16 - d * 5);
+        g.stroke();
+      });
+    }
+    $("take").onchange = $("resolution").onchange = display;
+    action("save", () => {
+      let results = specs.map(([kind, hz], i) => ({
+        kind,
+        hz,
+        ...aggregate(i),
+      }));
+      if (!results.some((b) => b.rt)) throw Error("No valid decay yet");
+      download(
+        "room-profile.json",
+        JSON.stringify(
+          {
+            schema: "RoomLab/1",
+            algorithm: "1.0-beta",
+            venue: $("venue").value,
+            occupancy: $("occupancy").value,
+            date: new Date(),
+            units: "seconds, Hz, dB",
+            results,
+            records: records.map(({ channels, data, ref, ...r }) => ({
+              ...r,
+              reference: r.method === "Sweep" ? refs[ref]?.name : null,
+              data: data?.map(({ points, ...b }) => b),
+            })),
+          },
+          null,
+          2,
+        ),
+      );
+    });
+    function release() {
+      clearTimeout(timer);
+      recording = null;
+      if (source) {
+        source.stop();
+        source = null;
+      }
+      node?.disconnect();
+      stream?.getTracks().forEach((t) => t.stop());
+      ctx?.close();
+      ctx = null;
+      stream = null;
+      $("meter").value = -90;
+    }
+    async function enable() {
+      release();
+      stream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          deviceId: $("input").value ? { exact: $("input").value } : undefined,
+          channelCount: { ideal: 64 },
+          echoCancellation: false,
+          autoGainControl: false,
+          noiseSuppression: false,
+        },
+      });
+      ctx = new AudioContext({ sampleRate: 48000 });
+      await ctx.resume();
+      let settings = stream.getAudioTracks()[0].getSettings();
+      for (let id of ["input", "output"]) {
+        let el = $(id),
+          old = el.value;
+        el.replaceChildren(new Option("System default", ""));
+        for (let d of await navigator.mediaDevices.enumerateDevices())
+          if (d.kind === "audio" + id) el.add(new Option(d.label, d.deviceId));
+        el.value = old;
+      }
+      let count = Math.min(32, settings.channelCount || 1);
+      $("track").textContent =
+        count +
+        " input channels requested from track · " +
+        ctx.sampleRate +
+        " Hz · AGC " +
+        settings.autoGainControl +
+        " · echo " +
+        settings.echoCancellation +
+        " · suppression " +
+        settings.noiseSuppression;
+      node = ctx.createScriptProcessor(2048, count, 1);
+      ctx.createMediaStreamSource(stream).connect(node);
+      node.connect(ctx.destination);
+      node.onaudioprocess = (e) => {
+        let channel = (recording?.channel ?? value("channel")) - 1;
+        if (channel < 0 || channel >= count) return;
+        let samples = e.inputBuffer.getChannelData(channel),
+          peak = 0;
+        for (let v of samples) peak = Math.max(peak, Math.abs(v));
+        $("meter").value = 20 * Math.log10(peak || 1e-6);
+        if (recording) recording.parts.push(samples.slice());
+      };
+      $("channel").max = count;
+    }
+    action("devices", enable);
+    $("input").onchange = release;
+    async function play(mode) {
+      if (recording || source) throw Error("Finish or abort first");
+      if (!ctx) await enable();
+      await ctx.resume();
+      if (!$("channel").checkValidity() || value("channel") < 1)
+        throw Error("Unavailable input channel");
+      let rate = ctx.sampleRate;
+      if (mode === "Clap") {
+        recording = { channel: value("channel"), method: mode, parts: [] };
+        message("Recording clap…");
+        timer = setTimeout(finish, 60000);
+        return;
+      }
+      if ($("output").value || ctx.sinkId) {
+        if (!ctx.setSinkId) throw Error("Use system output");
+        await ctx.setSinkId($("output").value);
+      }
+      let dest = ctx.destination,
+        ch = value("outCh");
+      if (!Number.isInteger(ch) || ch < 1 || ch > dest.maxChannelCount)
+        throw Error("Unavailable output channel");
+      dest.channelCount = Math.max(1, Math.min(32, dest.maxChannelCount));
+      let ref = makeSweep(rate);
+      if (mode === "Test")
+        ref.x = Float32Array.from(
+          { length: rate },
+          (_, i) =>
+            0.001 *
+            Math.sin((2 * Math.PI * 440 * i) / rate) *
+            Math.sin((Math.PI * i) / rate) ** 2,
+        );
+      let buffer = ctx.createBuffer(1, ref.x.length, rate);
+      buffer.copyToChannel(ref.x, 0);
+      let merger = ctx.createChannelMerger(dest.channelCount);
+      let player = ctx.createBufferSource();
+      player.buffer = buffer;
+      player.connect(merger, 0, ch - 1);
+      merger.connect(dest);
+      if (mode === "Sweep") {
+        register(ref);
+        wav(ref.name, ref.x, rate);
+        recording = {
+          channel: value("channel"),
+          method: mode,
+          parts: [],
+          ref: refs.length - 1,
+        };
+        message("Recording sweep and tail…");
+      }
+      source = player;
+      player.onended = () => {
+        if (source === player) {
+          source = null;
+          if (mode === "Sweep") timer = setTimeout(finish, 500);
+        }
+      };
+      player.start(ctx.currentTime + 0.25);
+    }
+    function finish() {
+      if (!recording) return;
+      clearTimeout(timer);
+      let r = recording;
+      recording = null;
+      if (!r.parts.length) {
+        message("No input captured");
+        return;
+      }
+      let x = new Float32Array(r.parts.length * 2048);
+      r.parts.forEach((part, i) => x.set(part, i * 2048));
+      add({
+        name: r.method + "-" + Date.now(),
+        method: r.method,
+        ref: r.ref ?? -1,
+        rate: ctx.sampleRate,
+        channels: [x],
+      });
+      message("Captured. Save WAV before closing.");
+    }
+    for (let mode of ["Clap", "Sweep", "Test"])
+      action(mode.toLowerCase(), () => {
+        if (records.length >= 10) throw Error("Session full");
+        return play(mode);
+      });
+    action("stop", () => {
+      if (recording?.method === "Clap") finish();
+    });
+    action("abort", () => {
+      release();
+      message("Released audio devices");
+    });
+    display();
+  </script>
+</html>
