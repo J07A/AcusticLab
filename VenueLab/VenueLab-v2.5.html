@@ -1,0 +1,2479 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Venue Lab — PA coverage simulator</title
+  ><style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #10151d;
+      color: #e7edf5;
+      font: 14px system-ui;
+    }
+    header {
+      padding: 20px 26px;
+      border-bottom: 1px solid #303b4b;
+    }
+    h1 {
+      margin: 0;
+      font-size: 24px;
+    }
+    small,
+    p {
+      color: #aab8ca;
+      line-height: 1.5;
+    }
+    main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 18px;
+      padding: 18px;
+    }
+    aside,
+    section {
+      background: #19222e;
+      border: 1px solid #303b4b;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    h2 {
+      font-size: 15px;
+      margin: 0 0 12px;
+    }
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin: 8px 0;
+    }
+    input,
+    select,
+    button {
+      background: #101923;
+      color: #e7edf5;
+      border: 1px solid #40516a;
+      border-radius: 6px;
+      padding: 7px;
+    }
+    input[type="number"] {
+      width: 85px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #30445b;
+    }
+    .actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .speaker {
+      border-top: 1px solid #40516a;
+      margin-top: 12px;
+      padding-top: 12px;
+    }
+    .speaker.active {
+      border-top-color: #65c7ff;
+    }
+    canvas {
+      width: 100%;
+      height: min(68vh, 720px);
+      display: block;
+      touch-action: none;
+      background: #101923;
+      border-radius: 8px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .stat {
+      background: #101923;
+      padding: 10px;
+      border-radius: 7px;
+    }
+    .stat b {
+      display: block;
+      font-size: 21px;
+    }
+    .legend {
+      height: 13px;
+      border-radius: 4px;
+      background: linear-gradient(
+        to right,
+        #17204b,
+        #2456b0,
+        #18b8c7,
+        #42cf78,
+        #f1df52,
+        #f58a36,
+        #e43d46
+      );
+    }
+    .ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #b9c7d9;
+    }
+    .muted {
+      color: #aab8ca;
+      font-size: 12px;
+    }
+    details {
+      margin-top: 12px;
+    }
+    @media (max-width: 800px) {
+      main {
+        grid-template-columns: 1fr;
+      }
+      canvas {
+        height: 520px;
+      }
+      .stats {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+  <header>
+    <h1>Venue Lab <span style="color: #65c7ff">/</span> Coverage</h1>
+    <small
+      >v2.5 beta · PA coverage · Delay alignment · Sub arrays · Offline</small
+    >
+  </header>
+  <main>
+    <style>
+      main {
+        grid-template-columns: 370px minmax(0, 1fr);
+        max-width: 1800px;
+        margin: auto;
+      }
+      aside {
+        position: sticky;
+        top: 10px;
+        align-self: start;
+        max-height: calc(100vh - 25px);
+        padding: 15px;
+      }
+      nav {
+        display: flex;
+        gap: 3px;
+        margin-bottom: 18px;
+        position: sticky;
+        top: -15px;
+        background: #19222e;
+        padding: 10px 0;
+        z-index: 3;
+      }
+      nav button {
+        flex: 1;
+        padding: 9px 3px;
+        font-size: 13px;
+        border: 0;
+      }
+      .chosen,
+      #apply,
+      #build {
+        background: #6be1ca;
+        color: #0b232c;
+        font-weight: 650;
+      }
+      button:disabled {
+        opacity: 0.45;
+      }
+      aside p,
+      aside small {
+        font-size: 13px;
+        line-height: 1.5;
+        color: #acc3d4;
+      }
+      #timing {
+        white-space: pre-wrap;
+        background: #101a27;
+        padding: 13px;
+        border-radius: 9px;
+        margin: 12px 0;
+        line-height: 1.7;
+        font: 14px/1.7 monospace;
+        color: #91ecd9;
+      }
+      aside select {
+        max-width: 64%;
+      }
+      aside label {
+        margin: 9px 0;
+      }
+      section > strong {
+        color: #89dfce;
+        display: block;
+        margin: 10px 0;
+      }
+      #map {
+        height: clamp(410px, 58vh, 820px);
+      }
+      #info {
+        margin-top: 16px;
+      }
+      #design {
+        display: block;
+        margin: 10px 0;
+      }
+      @media (max-width: 850px) {
+        main {
+          display: block;
+          padding: 8px;
+        }
+        aside {
+          position: static;
+          max-height: 48vh;
+          margin-bottom: 10px;
+        }
+        nav button {
+          font-size: 12px;
+        }
+      }
+    </style>
+    <aside>
+      <h2>Venue geometry (metres)</h2>
+      <div id="room"></div>
+      <details id="rack">
+        <summary>Speakers</summary>
+        <div class="actions">
+          <button id="add">+ Add speaker</button
+          ><button id="reset">Reset demo</button>
+        </div>
+        <div id="speakers"></div>
+      </details>
+      <details>
+        <summary>Import 3D model</summary>
+        <p>
+          Wavefront OBJ · vertices and polygon faces. Align the stage at minimum
+          Y after conversion. The bounding box sets width, depth and ceiling.
+          The wireframe is a visual guide. Coverage uses a rectangular room.
+        </p>
+        <label
+          >Up axis<select id="axis">
+            <option>Z</option>
+            <option>Y</option>
+          </select></label
+        >
+        <label
+          >Units<select id="scale">
+            <option value="1">Metres</option>
+            <option value=".01">Centimetres</option>
+            <option value=".001">Millimetres</option>
+            <option value=".3048">Feet</option>
+          </select></label
+        >
+        <input type="file" id="obj" accept=".obj" /><button id="removeMesh">
+          Remove wireframe
+        </button>
+        <p id="meshStatus"></p>
+      </details>
+      <details>
+        <summary>Project files</summary>
+        <div class="actions">
+          <button id="save">Save JSON</button
+          ><button id="load">Load JSON</button
+          ><input id="file" type="file" accept=".json" hidden />
+        </div>
+      </details>
+    </aside>
+    <section>
+      <div class="actions">
+        <button id="mode">View: SPL</button
+        ><button id="scope">Coverage: full room</button
+        ><button id="export">Export PNG</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><small>Minimum</small><b id="min">—</b></div>
+        <div class="stat"><small>Maximum</small><b id="max">—</b></div>
+        <div class="stat"><small>Median</small><b id="med">—</b></div>
+        <div class="stat"><small>Within target</small><b id="within">—</b></div>
+      </div>
+      <small>Stage · selected metric (min / median / max)</small>
+      <div id="stageStats" style="margin: 6px 0 12px; font-weight: bold">—</div>
+      <canvas id="map"></canvas>
+      <div class="legend" style="margin-top: 12px"></div>
+      <div class="ticks" id="ticks"></div>
+      <p id="probe">
+        Move over the map to inspect SPL. Drag a speaker marker to reposition
+        it.
+      </p>
+      <p class="muted">
+        Top statistics describe the audience only. Stage statistics use stage
+        platform height plus stage ear height; speaker heights are measured from
+        the main floor. Rear and side radiation are approximate, not measured
+        stage bleed. SPL is unweighted, estimated direct sound at ear height;
+        source groups follow the selected summation mode. Nominal beam edges are
+        −6 dB. Not a calibrated sound level prediction.
+      </p>
+      <details>
+        <summary>Calculation and assumptions</summary>
+        <p>
+          Each source uses L = reference SPL − 20 log₁₀(distance / 1 m) −
+          6[(horizontal angle / half beamwidth)² + (vertical angle / half
+          beamwidth)²], with directional loss capped at 60 dB and distance
+          floored at 1 m. Angles are calculated in the speaker's rotated local
+          coordinate system. The default 105 dB reference is an illustrative
+          operating level, not the advertised maximum SPL. Adjust using a real
+          on-axis measurement at a known distance. The nominal MAX 15 beamwidth
+          is assumed to be 100° × 60°. Target range is a planning preference,
+          not a hearing safety limit.
+        </p>
+      </details>
+    </section>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id),
+      rad = Math.PI / 180,
+      clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const defaults = () => ({
+      w: 12,
+      d: 20,
+      stage: 3,
+      stageHeight: 0,
+      stageEar: 1.6,
+      margin: 0.5,
+      ear: 1.2,
+      lo: 75,
+      hi: 100,
+      targetLo: 85,
+      targetHi: 95,
+      s: [
+        {
+          name: "Main L",
+          x: 2,
+          y: 3,
+          z: 3,
+          yaw: 10,
+          tilt: 10,
+          h: 100,
+          v: 60,
+          level: 105,
+          on: true,
+        },
+        {
+          name: "Main R",
+          x: 10,
+          y: 3,
+          z: 3,
+          yaw: -10,
+          tilt: 10,
+          h: 100,
+          v: 60,
+          level: 105,
+          on: true,
+        },
+      ],
+    });
+    let p = defaults(),
+      selected = 0,
+      mode = 0,
+      full = true,
+      drag = -1,
+      layout,
+      scheduled = false;
+    const roomFields = [
+      ["w", "Width", 2, 100, 0.1],
+      ["d", "Depth", 2, 150, 0.1],
+      ["stage", "Stage depth", 0, 149, 0.1],
+      ["stageHeight", "Stage platform height", 0, 5, 0.1],
+      ["stageEar", "Stage ear height above platform", 0.3, 3, 0.1],
+      ["margin", "Side margin", 0, 49, 0.1],
+      ["ear", "Listening height", 0.3, 3, 0.1],
+      ["lo", "Heatmap minimum dB", 30, 130, 1],
+      ["hi", "Heatmap maximum dB", 31, 140, 1],
+      ["targetLo", "Target minimum dB", 30, 140, 1],
+      ["targetHi", "Target maximum dB", 30, 140, 1],
+    ];
+    const spFields = [
+      ["x", "X from left", 0, 100, 0.1],
+      ["y", "Y from front", 0, 150, 0.1],
+      ["z", "Acoustic centre height", 0.2, 20, 0.1],
+      ["yaw", "Yaw (right +)", -180, 180, 1],
+      ["tilt", "Downward tilt", -90, 90, 1],
+      ["h", "Horizontal beamwidth", 10, 360, 1],
+      ["v", "Vertical beamwidth", 10, 180, 1],
+      ["level", "On-axis SPL at 1 m", 40, 140, 1],
+    ];
+    function field(parent, obj, f, cb) {
+      let [k, t, min, max, step] = f,
+        l = document.createElement("label"),
+        i = document.createElement("input");
+      l.textContent = t;
+      i.type = "number";
+      Object.assign(i, { min, max, step, value: obj[k] });
+      i.dataset.key = k;
+      i.oninput = () => {
+        if (i.value !== "" && Number.isFinite(+i.value)) {
+          obj[k] = clamp(+i.value, min, max);
+          cb();
+        }
+      };
+      i.onchange = () => {
+        i.value = obj[k];
+      };
+      l.append(i);
+      parent.append(l);
+    }
+    function normalize() {
+      p.stage = clamp(p.stage, 0, p.d - 0.1);
+      p.margin = clamp(p.margin, 0, p.w / 2 - 0.05);
+      p.hi = Math.max(p.lo + 1, p.hi);
+      p.targetHi = Math.max(p.targetLo, p.targetHi);
+      for (let s of p.s) {
+        s.x = clamp(s.x, 0, p.w);
+        s.y = clamp(s.y, 0, p.d);
+      }
+    }
+    function renderControls() {
+      $("room").replaceChildren();
+      for (let f of roomFields)
+        field($("room"), p, f, () => {
+          normalize();
+          queue();
+        });
+      $("speakers").replaceChildren();
+      p.s.forEach((s, i) => {
+        let div = document.createElement("details");
+        let caption = document.createElement("summary");
+        const labelText = document.createElement("span");
+        function syncState(){
+          labelText.textContent = s.name + (s.on ? "" : " · muted");
+          labelText.style.opacity = s.on ? "1" : ".65";
+          on.setAttribute("aria-label","Active: "+s.name);
+          on.title = s.on ? "Mute speaker" : "Activate speaker";
+        }
+        div.open = s === expanded;
+        div.ontoggle = () => {
+          if (div.open) {
+            expanded = s;
+            selected = i;
+          } else if (expanded === s) expanded = null;
+        };
+        div.append(caption);
+        div.className = "speaker" + (selected === i ? " active" : "");
+        let title = document.createElement("label"),
+          name = document.createElement("input");
+        name.value = s.name;
+        name.style.width = "130px";
+        name.oninput = () => {
+          s.name = name.value;
+          routing();
+          syncState();
+          queue();
+        };
+        let on = document.createElement("input");
+        on.type = "checkbox";
+        on.checked = s.on;
+        on.onchange = () => {
+          s.on = on.checked;
+          syncState();
+          queue();
+        };
+        on.className = "sourceToggle";
+        on.onclick = e => e.stopPropagation();
+        syncState();
+        caption.append(on,labelText);
+        title.append(name);
+        let del = document.createElement("button");
+        del.textContent = "×";
+        del.title = "Remove speaker";
+        del.onclick = () => {
+          p.s.splice(i, 1);
+          selected = 0;
+          renderControls();
+          queue();
+        };
+        title.append(del);
+        div.append(title);
+        for (let f of spFields)
+          field(div, s, f, () => {
+            normalize();
+            queue();
+          });
+        $("speakers").append(div);
+      });
+    }
+    function source(s, x, y, z, details, reflected = false, amplitudes = null) {
+      let dx = x - s.x,
+        dy = y - s.y,
+        dz = z - s.z,
+        a = s.yaw * rad,
+        t = s.tilt * rad;
+      let forward = dx * Math.sin(a) + dy * Math.cos(a),
+        right = dx * Math.cos(a) - dy * Math.sin(a),
+        f = forward * Math.cos(t) - dz * Math.sin(t),
+        up = forward * Math.sin(t) + dz * Math.cos(t);
+      let h = Math.atan2(right, f) / rad,
+        v = Math.atan2(up, Math.hypot(f, right)) / rad;
+      let d = Math.hypot(dx, dy, dz);
+      let shadowPath = reflected ? [] : pathLoss(s, x, y, z);
+      let nominal = 6 * ((h / (s.h / 2)) ** 2 + (v / (s.v / 2)) ** 2);
+      let attenuated = 0,
+        received = 0;
+      for (let b of passbands.get(s)) {
+        let loss = s.omni
+          ? 0
+          : b.polar
+            ? polarLoss(b, h, v)
+            : Math.min(60, b.scale * nominal);
+        let power = b.power * Math.exp(-0.23025850929940458 * loss);
+        attenuated += power;
+        let shadow = 0;
+        for (let length of shadowPath)
+          shadow += Math.min(12, length * b.shadow);
+        let part = shadow ? power * energy(-shadow) : power;
+        received += part;
+        if (amplitudes) amplitudes[b.index] = Math.sqrt(part) / Math.max(1, d);
+      }
+      let result = received / Math.max(1, d * d);
+      if (!details) return result;
+      let loss = s.band - db(attenuated),
+        shadow = db(attenuated / received),
+        level = db(result);
+      if (details)
+        details.push(
+          s.name +
+            " · " +
+            ((d * 1000) / speed + s.delay).toFixed(2) +
+            " ms" +
+            " · " +
+            d.toFixed(2) +
+            " m · off-axis " +
+            format(loss) +
+            " · shadow " +
+            format(shadow) +
+            " · " +
+            format(level) +
+            (decay
+              ? " · Dc " +
+                Math.sqrt((s.q * absorption) / (16 * Math.PI)).toFixed(2) +
+                " m"
+              : ""),
+        );
+      return result;
+    }
+    let spl;
+    const colors = [
+      [23, 32, 75],
+      [36, 86, 176],
+      [24, 184, 199],
+      [66, 207, 120],
+      [241, 223, 82],
+      [245, 138, 54],
+      [228, 61, 70],
+    ];
+    function color(v) {
+      let q =
+          clamp(
+            metric === 8
+              ? (v + 180) / 360
+              : metric === 7
+                ? (v + 30) / 60
+                : metric >= 3
+                  ? (v + 15) / 30
+                  : (v - p.lo) / (p.hi - p.lo),
+            0,
+            1,
+          ) * 6,
+        i = Math.min(5, Math.floor(q)),
+        f = q - i;
+      return colors[i].map((a, j) =>
+        Math.round(a + (colors[i + 1][j] - a) * f),
+      );
+    }
+    function queue() {
+      if (!scheduled) {
+        scheduled = true;
+        requestAnimationFrame(() => {
+          scheduled = false;
+          draw();
+        });
+      }
+    }
+    function draw() {
+      let c = $("map"),
+        r = select("view")
+          ? { width: 800, height: 600 }
+          : c.getBoundingClientRect(),
+        dpi = Math.min(2, devicePixelRatio || 1);
+      c.width = Math.round(r.width * dpi);
+      c.height = Math.round(r.height * dpi);
+      let ctx = c.getContext("2d");
+      ctx.scale(dpi, dpi);
+      let W = r.width,
+        H = r.height,
+        k = Math.min((W - 74) / p.w, (H - 70) / p.d),
+        x0 = (W - p.w * k) / 2,
+        y0 = 32;
+      layout = { k, x0, y0 };
+      let stageVals = [];
+      let cap =
+        coherent || metric === 6
+          ? Math.max(32, Math.floor(170 / Math.sqrt(p.s.length || 1)))
+          : 240;
+      let nx = Math.min(cap, Math.max(30, Math.ceil(p.w * 8))),
+        ny = Math.min((cap * 1.25) | 0, Math.max(30, Math.ceil(p.d * 8))),
+        tmp = document.createElement("canvas");
+      tmp.width = nx;
+      tmp.height = ny;
+      let tc = tmp.getContext("2d"),
+        im = tc.createImageData(nx, ny),
+        vals = [];
+      for (let j = 0; j < ny; j++)
+        for (let i = 0; i < nx; i++) {
+          let x = ((i + 0.5) * p.w) / nx,
+            y = ((j + 0.5) * p.d) / ny,
+            v = spl(x, y),
+            aud = y >= p.stage && x >= p.margin && x <= p.w - p.margin;
+          if (aud) vals.push(v);
+          if (y < p.stage) stageVals.push(v);
+          let rgb = shade(v);
+          let n = (j * nx + i) * 4;
+          im.data.set([...rgb, 255], n);
+        }
+      tc.putImageData(im, 0, 0);
+      ctx.drawImage(tmp, x0, y0, p.w * k, p.d * k);
+      if (p.mesh) {
+        ctx.strokeStyle = "#0f24384d";
+        ctx.beginPath();
+        for (let [i, j] of p.mesh.edges) {
+          let a = p.mesh.vertices[i],
+            b = p.mesh.vertices[j];
+          ctx.moveTo(x0 + a[0] * k, y0 + a[1] * k);
+          ctx.lineTo(x0 + b[0] * k, y0 + b[1] * k);
+        }
+        ctx.stroke();
+      }
+      for (let b of active) {
+        ctx.strokeStyle = "#fff";
+        ctx.fillStyle = "#102736";
+        for (let [x, y] of corners(b)) {
+          ctx.fillRect(x0 + x * k - 5, y0 + y * k - 5, 10, 10);
+          ctx.strokeRect(x0 + x * k - 5, y0 + y * k - 5, 10, 10);
+        }
+        ctx.strokeRect(x0 + b.x * k, y0 + b.y * k, b.w * k, b.d * k);
+      }
+      if (!full) {
+        ctx.fillStyle = "#10192399";
+        ctx.fillRect(x0, y0, p.w * k, p.stage * k);
+        ctx.fillRect(x0, y0 + p.stage * k, p.margin * k, (p.d - p.stage) * k);
+        ctx.fillRect(
+          x0 + (p.w - p.margin) * k,
+          y0 + p.stage * k,
+          p.margin * k,
+          (p.d - p.stage) * k,
+        );
+      }
+      ctx.strokeStyle = "#ffffff35";
+      ctx.lineWidth = 1;
+      let step = Math.max(1, Math.ceil(Math.max(p.w, p.d) / 20));
+      ctx.font = "11px system-ui";
+      ctx.fillStyle = "#b9c7d9";
+      for (let x = 0; x <= p.w; x += step) {
+        ctx.beginPath();
+        ctx.moveTo(x0 + x * k, y0);
+        ctx.lineTo(x0 + x * k, y0 + p.d * k);
+        ctx.stroke();
+        ctx.fillText(x + "m", x0 + x * k - 8, y0 - 8);
+      }
+      for (let y = 0; y <= p.d; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0 + y * k);
+        ctx.lineTo(x0 + p.w * k, y0 + y * k);
+        ctx.stroke();
+        ctx.fillText(y + "m", x0 - 32, y0 + y * k + 4);
+      }
+      ctx.strokeStyle = "#dbeafe";
+      ctx.strokeRect(x0, y0, p.w * k, p.d * k);
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + p.stage * k);
+      ctx.lineTo(x0 + p.w * k, y0 + p.stage * k);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "white";
+      ctx.fillText("STAGE / FRONT", x0 + 5, y0 + 14);
+      for (let s of p.s) {
+        let x = x0 + s.x * k,
+          y = y0 + s.y * k,
+          a = s.yaw * rad;
+        ctx.strokeStyle = s.on ? "#fff" : "#888";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + Math.sin(a) * 25, y + Math.cos(a) * 25);
+        ctx.stroke();
+        ctx.fillStyle = s.on ? "#101923" : "#777";
+        ctx.beginPath();
+        ctx.arc(x, y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "white";
+        ctx.fillText(s.name, x + 10, y - 9);
+      }
+      marker(ctx, x0, y0, k);
+      vals.sort((a, b) => a - b);
+      let fmt = (v) => (Number.isFinite(v) ? v.toFixed(1) + units() : "—");
+      stageVals.sort((a, b) => a - b);
+      $("stageStats").textContent = stageVals.length
+        ? [
+            stageVals[0],
+            stageVals[Math.floor(stageVals.length / 2)],
+            stageVals.at(-1),
+          ]
+            .map(fmt)
+            .join(" / ")
+        : "No stage";
+      $("min").textContent = fmt(vals[0]);
+      $("max").textContent = fmt(vals.at(-1));
+      $("med").textContent = fmt(vals[Math.floor(vals.length / 2)]);
+      $("within").textContent = vals.length
+        ? Math.round(
+            (100 *
+              vals.filter((v) => v >= p.targetLo && v <= p.targetHi).length) /
+              vals.length,
+          ) + "%"
+        : "—";
+      $("ticks").replaceChildren();
+      let divisions = mode || select("metric") >= 3 ? 6 : 5;
+      for (let i = 0; i <= divisions; i++) {
+        let t = document.createElement("span");
+        let value =
+          select("metric") >= 3
+            ? (metric === 8 ? 60 : metric === 7 ? 10 : 5) * (i - 3)
+            : p.lo + ((p.hi - p.lo) * i) / divisions;
+        t.textContent = mode
+          ? ["Below", "", "", "Target", "", "", "Above"][i]
+          : Number(value.toFixed(2)) + units();
+        $("ticks").append(t);
+      }
+      document.querySelector(".legend").style.background =
+        mode === 0
+          ? "linear-gradient(to right,#17204b,#2456b0,#18b8c7,#42cf78,#f1df52,#f58a36,#e43d46)"
+          : "linear-gradient(to right,#2456b0 33%,#42cf78 33%,#42cf78 66%,#e43d46 66%)";
+    }
+    function point(e) {
+      let r = $("map").getBoundingClientRect();
+      return [
+        (e.clientX - r.left - layout.x0) / layout.k,
+        (e.clientY - r.top - layout.y0) / layout.k,
+      ];
+    }
+    $("map").onpointerdown = (e) => {
+      let [x, y] = point(e);
+      drag = p.s.findIndex((s) => Math.hypot(s.x - x, s.y - y) * layout.k < 14);
+      if (drag >= 0) {
+        selected = drag;
+        expanded = p.s[drag];
+        $("rack").open = true;
+        $("map").setPointerCapture(e.pointerId);
+      }
+    };
+    $("map").onpointermove = (e) => {
+      let [x, y] = point(e);
+      if (drag >= 0) {
+        p.s[drag].x = clamp(x, 0, p.w);
+        p.s[drag].y = clamp(y, 0, p.d);
+        queue();
+      }
+      if (x >= 0 && x <= p.w && y >= 0 && y <= p.d) {
+        let v = spl(x, y);
+        $("probe").textContent =
+          `X ${x.toFixed(2)} m · Y ${y.toFixed(2)} m · ${y < p.stage ? "Stage" : "Room"} · ${Number.isFinite(v) ? v.toFixed(2) + units() : "Unavailable"}`;
+      }
+    };
+    function stop() {
+      if (drag >= 0) {
+        drag = -1;
+        renderControls();
+        reveal(selected);
+      }
+    }
+    $("map").onpointerup = stop;
+    $("map").onpointercancel = stop;
+    $("scope").onclick = () => {
+      full = !full;
+      $("scope").textContent = full
+        ? "Coverage: full room"
+        : "Coverage: audience only";
+      queue();
+    };
+    $("add").onclick = () => {
+      if (p.s.length >= 100) return alert("100 speakers maximum");
+      p.s.push({
+        name: "Speaker " + (p.s.length + 1),
+        x: p.w / 2,
+        y: p.stage,
+        z: 3,
+        yaw: 0,
+        tilt: 10,
+        h: 100,
+        v: 60,
+        level: 105,
+        on: true,
+      });
+      selected = p.s.length - 1;
+      expanded = p.s[selected];
+      $("rack").open = true;
+      renderControls();
+      queue();
+    };
+    $("reset").onclick = () => {
+      if (confirm("Reset all settings to the example venue?")) {
+        p = defaults();
+        restore(p);
+        renderControls();
+        queue();
+      }
+    };
+    $("mode").onclick = () => {
+      mode = 1 - mode;
+      $("mode").textContent = mode ? "View: target range" : "View: SPL";
+      queue();
+    };
+    function download(url, name) {
+      let a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+    }
+    $("export").onclick = () =>
+      download($("map").toDataURL("image/png"), "venue-coverage.png");
+    $("save").onclick = () => {
+      let u = URL.createObjectURL(
+        new Blob([JSON.stringify(p, null, 2)], { type: "application/json" }),
+      );
+      download(u, "venue-project.json");
+      setTimeout(() => URL.revokeObjectURL(u), 1000);
+    };
+    $("load").onclick = () => $("file").click();
+    $("file").onchange = async () => {
+      try {
+        let q = JSON.parse(await $("file").files[0].text());
+        q.stageHeight ??= 0;
+        q.stageEar ??= 1.6;
+        for (let [k, , a, b] of roomFields)
+          if (!Number.isFinite(q[k]) || q[k] < a || q[k] > b)
+            throw Error("Invalid " + k);
+        if (!Array.isArray(q.s) || q.s.length > 100)
+          throw Error("Invalid speakers");
+        for (let s of q.s) {
+          if (typeof s.name !== "string" || typeof s.on !== "boolean")
+            throw Error("Invalid speaker");
+          for (let [k, , a, b] of spFields)
+            if (!Number.isFinite(s[k]) || s[k] < a || s[k] > b)
+              throw Error("Invalid " + k);
+        }
+        restore(q);
+        p = q;
+        normalize();
+        renderControls();
+        queue();
+      } catch (e) {
+        alert("Could not load: " + e.message);
+      }
+      $("file").value = "";
+    };
+    new ResizeObserver(queue).observe($("map"));
+  </script>
+  <style>
+    select,
+    input,
+    button {
+      background: #15283b;
+      color: #dcf1ff;
+      border: 1px solid #385268;
+      border-radius: 7px;
+      padding: 7px;
+      max-width: 100%;
+    }
+    summary {
+      color: #68dac6;
+      cursor: pointer;
+    }
+    details {
+      padding: 9px 0;
+    }
+    #readout,
+    #info {
+      white-space: pre-wrap;
+      font: 13px/1.65 monospace;
+      color: #93e5db;
+    }
+    #scene {
+      width: 100%;
+      height: 480px;
+      touch-action: none;
+    }
+    #scene[hidden] {
+      display: none;
+    }
+    aside {
+      overflow: auto;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #slider {
+      width: 62%;
+    }
+    #map {
+      touch-action: none;
+    }
+    #rack .sourceToggle { width:18px; height:18px; margin:0 9px 0 2px; vertical-align:middle; cursor:pointer; accent-color:#45d5be }
+    #cameraTools:not([hidden]) { display:flex; gap:4px; align-items:center }
+    #cameraTools [aria-pressed=true] {background:#66e1d0;color:#092635}
+    #scene {touch-action:none}
+    #scene[hidden]+#viewDock, #viewDock:has(> #cameraTools[hidden]+label[hidden]) {display:none}
+    #viewDock {position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;background:#102638ee;padding:5px 9px;border:1px solid #ffffff38;border-radius:13px;color:white}
+    #viewDock button {display:grid;place-items:center;width:35px;height:35px;padding:0}
+    #viewDock label:not([hidden]) {display:flex;align-items:center;gap:6px;margin:0;color:white}
+    #viewDock #zoom {width:clamp(70px,14vw,145px);margin:0;accent-color:#66e1d0}
+    #rack summary {
+      padding: 6px;
+      font-weight: 600;
+    }
+    #rack {
+      margin-bottom: 12px;
+    }
+    #settings label {
+      gap: 4px;
+    }
+    #blocks > div {
+      border-left: 2px solid teal;
+      padding: 10px;
+    }
+  </style>
+  <script>
+    const bands = [31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+    const thirds = [
+      20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630,
+      800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000,
+      12500, 16000, 20000,
+    ];
+    const choices = (items) =>
+      items.map((x) => "<option>" + x + "</option>").join("");
+    $("room").before(
+      Object.assign(document.createElement("div"), {
+        innerHTML: `
+<details open><summary>Acoustic model</summary>
+<div id="settings"></div><small>Volume 0 uses width × depth × ceiling. Capacity defaults to one seat per usable m² on first load. Place blocks for shadowing.</small>
+<label>Frequency<select id="resolution"><option>Basic · octaves</option><option>Advanced · thirds</option></select></label>
+<label><strong id="hz"></strong><input id="slider" type="range" min=0 step=1></label>
+<select hidden id="frequency"><option value="0">Broadband</option><optgroup label="Octave">${choices(bands)}</optgroup><optgroup label="Third octave">${choices(thirds)}</optgroup></select>
+<label>Radiation<select id="radiation">${choices(["Classic · fixed beam", "Frequency-dependent beam"])}</select></label>
+<label>Reverb<select id="verb">${choices(["Off", "Manual", "Room Lab"])}</select></label><label hidden id="manual">RT60 (ms)<input id="milliseconds" type=number min=50 max=30000 step=1></label>
+<label>Map<select id="metric">${choices(["Direct", "Total", "Reverberant", "D/R", "C50", "C80"])}</select></label>
+<div id=profileRow>Room Lab profile<input type=file id="profile" accept=".json"></div>
+<label>Reflections<select id="reflections"><option>Hybrid · first + late</option><option>Diffuse · v2.1</option></select></label>
+<label>Audience absorption<select id="audienceSet"><option>Incremental · v2.1</option><option>Custom · 0.29–0.73</option></select></label>
+<small>Custom m²/person at 125 Hz–4 kHz: 0.29, 0.43, 0.51, 0.68, 0.71, 0.73. Broadband RT uses 1 kHz as proxy. Use increments over empty seating.</small>
+<div id="info"></div></details>
+<details><summary>Audience blocks</summary><button id="block">+ Seating area</button><p>Drag inside a block in Plan to move it. Drag a square corner to resize.</p><div id="blocks"></div></details>
+<details><summary>Model assumptions & speaker data</summary>
+Pink noise · equal energy per active third octave unless custom dB offsets are supplied. The 1 m SPL is the total after filtering. Limits include nominal centres, with hard cutoffs. Octaves sum three thirds. Broadband and octaves sum the active third-octave energies with their own beam and audience loss. Classic holds it fixed across bands. Frequency-dependent estimates wider bass and narrower treble. Beam loss scales with frequency below 1 kHz and narrows gently above. Optional polar JSON rows [Hz, absolute horizontal angle, absolute vertical angle, loss dB] use nearest sample with symmetry. Calibrate from on-axis free-field SPL at measured distance.
+<br>Global headcounts are distributed by area × seat weight. Legacy block overrides are combined on import. Hard-seat incremental sabins per person at 125 Hz to 4 kHz are .15, .25, .4, .5, .55, .55 with nearest-band extension. Upholstery halves these assumptions. Shadow loss uses occupied ray length at 1.2 dB/m at 1 kHz, capped at 12 dB per block. Avoid overlapping blocks. Use empty-room profiles.
+<br>Uniform diffuse estimate with user-entered Q. Room constant R = S × expm1((0.161 V / RT + audience sabins)/S), S = box surface area. Diffuse reference energy relative to on-axis 1 m is 16π/(Q R). Hybrid uses six first-order image paths and a diffuse tail from order two, with mean energy retention exp(−A/S). Equal finishes, incoherent paths, no diffraction or imported mesh reflections. Dc and clarity remain statistical estimates. Clarity assumes instantaneous direct arrival and exponential late decay. Coherent groups integrate direct pressure cross terms over flat third-octave passbands. Reflections remain independent. Interference compares coherent and independent direct levels regardless of summation mode. Numerical cancellation floor −120 dB relative. Pair phase is tower minus reference at the nominal centre, wrapped to ±180°. The model omits crossover phase and STI. D/R and clarity scale −15 to +15 dB in SPL view.</details>`,
+      }),
+    );
+    $("map").before(
+      Object.assign(document.createElement("div"), {
+        innerHTML: `
+<select id="view">${choices(["Plan", "Side · Y/Z", "3D"])}</select> Zoom <input type=range id="zoom" min=".4" max="3" step=".1" value="1">
+<canvas hidden id="scene"></canvas><details open><summary>XYZ probe · metres</summary><div id="coords"></div><div id="readout"></div></details>`,
+      }),
+    );
+    const controls = [
+      "frequency",
+      "radiation",
+      "verb",
+      "metric",
+      "view",
+      "reflections",
+      "audienceSet",
+    ];
+    function select(id) {
+      return $(id).selectedIndex;
+    }
+    function update() {
+      p.options = controls.map(select);
+      p.scope = full;
+      p.display = mode;
+      prepare();
+      queue();
+    }
+    controls.forEach(
+      (id) =>
+        ($(id).onchange = () => {
+          if (id === "frequency") syncFrequency();
+          update();
+        }),
+    );
+    $("zoom").oninput = update;
+    function fields(id, obj, defs) {
+      $(id).replaceChildren();
+      for (let def of defs) field($(id), obj, def, update);
+    }
+    const settings = [
+      ["height", "Ceiling m", 1, 100, 0.1],
+      ["volume", "Volume override m³", 0, 1e7, 1],
+      ["rt", "Manual RT60 s", 0.05, 30, 0.05],
+      ["fill", "Legacy", 0, 100, 1],
+      ["capacity", "Maximum capacity", 0, 1000000, 1],
+      ["occupied", "Actual occupancy", 0, 1000000, 1],
+    ];
+    const seating = [
+      ["x", "Left", 0, 100, 0.1],
+      ["y", "Front", 0, 150, 0.1],
+      ["w", "Width", 0.1, 100, 0.1],
+      ["d", "Depth", 0.1, 150, 0.1],
+      ["density", "People/m²", 0, 5, 0.1],
+      ["override", "Override %", -1, 100, 1],
+      ["body", "Body height", 0.5, 2.5, 0.1],
+    ];
+    const xyz = { x: 6, y: 8, z: 1.2 };
+    fields("coords", xyz, [
+      ["x", "X · side slice", 0, 100, 0.1],
+      ["y", "Y", 0, 150, 0.1],
+      ["z", "Z", 0, 100, 0.1],
+    ]);
+    function validProfile(q) {
+      if (q?.occupancy && q.occupancy !== "Empty")
+        throw Error("Choose an empty-room profile to prevent double counting");
+      if (
+        q?.schema !== "RoomLab/1" ||
+        !Array.isArray(q.results) ||
+        q.results.length > 42 ||
+        q.results.some(
+          (b) =>
+            !["Broadband", "Octave", "Third octave"].includes(b.kind) ||
+            ![0, ...thirds].includes(b.hz) ||
+            !(
+              b.rt === null ||
+              (Number.isFinite(b.rt) && b.rt > 0 && b.rt <= 60)
+            ),
+        )
+      )
+        throw Error("Invalid Room Lab profile");
+      return q;
+    }
+    $("profile").onchange = async (e) => {
+      try {
+        p.profile = validProfile(JSON.parse(await e.target.files[0].text()));
+        $("verb").selectedIndex = 2;
+        update();
+      } catch (err) {
+        alert(err.message);
+      }
+    };
+    $("block").onclick = () => {
+      p.blocks.push({
+        x: 1,
+        y: p.stage,
+        w: Math.max(1, p.w - 2),
+        d: p.d - p.stage,
+        density: 1,
+        override: -1,
+        body: 1.3,
+      });
+      renderControls();
+      update();
+    };
+    const originalControls = renderControls;
+    renderControls = function () {
+      originalControls();
+      routing();
+      document.querySelectorAll(".speaker").forEach((box, i) => {
+        let s = p.s[i];
+        s.delay ??= 0;
+        s.phase ??= 0;
+        s.group ??= 1;
+        for (let def of delayFields)
+          field(box, s, def, () => {
+            s.group = Math.round(s.group);
+            update();
+          });
+        for (let [key, text] of [
+          ["invert", "Invert polarity"],
+          ["omni", "Omnidirectional"],
+        ]) {
+          let label = document.createElement("label"),
+            check = document.createElement("input");
+          check.type = "checkbox";
+          check.checked = !!s[key];
+          check.onchange = () => {
+            s[key] = check.checked;
+            update();
+          };
+          label.append(text, check);
+          box.append(label);
+        }
+      });
+      p.height ??= 5;
+      p.volume ??= 0;
+      p.rt ??= 2;
+      p.fill ??= 0;
+      p.blocks ??= [];
+      p.capacity ??= Math.round(
+        p.blocks.reduce((n, b) => n + b.w * b.d * b.density, 0) ||
+          Math.max(0, (p.w - 2 * p.margin) * (p.d - p.stage)),
+      );
+      p.occupied ??= Math.round(
+        p.blocks.length
+          ? p.blocks.reduce(
+              (n, b) =>
+                n +
+                (b.w *
+                  b.d *
+                  b.density *
+                  (b.override < 0 ? p.fill : b.override)) /
+                  100,
+              0,
+            )
+          : (p.capacity * p.fill) / 100,
+      );
+      fields(
+        "settings",
+        p,
+        settings.filter(([key]) => !["rt", "fill"].includes(key)),
+      );
+      $("milliseconds").value = Math.round(p.rt * 1000);
+      $("resolution").selectedIndex =
+        select("frequency") > 10 || (!select("frequency") && p.advanced)
+          ? 1
+          : 0;
+      syncFrequency();
+      $("meshStatus").textContent = p.mesh?.name || "No model loaded";
+      $("blocks").replaceChildren();
+      p.blocks.forEach((b, i) => {
+        let box = document.createElement("div");
+        box.innerHTML =
+          "<b>Area " +
+          (i + 1) +
+          "</b> <button>Remove</button><label>Standing<input type=checkbox></label><label>Upholstered<input type=checkbox></label>";
+        box.querySelector("button").onclick = () => {
+          p.blocks.splice(i, 1);
+          renderControls();
+          update();
+        };
+        box.querySelectorAll("input").forEach((el, j) => {
+          let key = j ? "soft" : "standing";
+          el.checked = !!b[key];
+          el.onchange = () => {
+            b[key] = el.checked;
+            if (!j) b.body = b.standing ? 1.75 : 1.3;
+            renderControls();
+            update();
+          };
+        });
+        for (let def of seating)
+          if (def[0] !== "override") field(box, b, def, update);
+        box.querySelector(
+          "[data-key=density]",
+        ).parentElement.firstChild.textContent = "Seat weight / m²";
+        $("blocks").append(box);
+      });
+      document.querySelectorAll(".speaker").forEach((box, i) => {
+        let s = p.s[i];
+        s.q ??= 8;
+        s.low ??= 20;
+        s.high ??= 20000;
+        for (let def of rangeFields)
+          field(box, s, def, () => {
+            if (s.high < s.low) {
+              if (def[0] === "low") s.low = s.high;
+              else s.high = s.low;
+            }
+            for (let key of ["low", "high"]) {
+              let input = box.querySelector("[data-key=" + key + "]");
+              if (input && input !== document.activeElement)
+                input.value = s[key];
+            }
+            update();
+          });
+
+        field(box, s, ["q", "Diffuse Q", 0.1, 500, 0.1], update);
+        let data = document.createElement("details");
+        data.innerHTML =
+          "<summary>Calibration & directivity</summary><p>Calibrate converts measured on-axis SPL and distance to a 1 m reference. Spectrum sets relative output by band. Polar data sets measured angular loss in dB. Leave blank arrays for the default model.</p><button>Calibrate</button><button>Spectrum</button><button>Polar data</button>";
+        data.querySelectorAll("button").forEach(
+          (btn, j) =>
+            (btn.onclick = () => {
+              if (!j) {
+                let d = Number(prompt("Distance m", "1"));
+                if (d >= 1) {
+                  let level = Number(prompt("Measured dB SPL"));
+                  if (level > 0) {
+                    s.level = clamp(level + 20 * Math.log10(d), 40, 140);
+                    renderControls();
+                  }
+                }
+              } else
+                try {
+                  let key = j === 1 ? "spectrum" : "polar",
+                    v = JSON.parse(
+                      prompt(
+                        j === 1
+                          ? "10 octave or 31 third-octave relative dB values as JSON array"
+                          : "JSON rows [Hz,H,V,loss]",
+                        JSON.stringify(s[key] || []),
+                      ),
+                    );
+                  validateData(key, v);
+                  s[key] = v;
+                } catch (e) {
+                  alert("Invalid data");
+                }
+              update();
+            }),
+        );
+        box.append(data);
+      });
+    };
+    function validateData(key, v) {
+      if (
+        !Array.isArray(v) ||
+        (key === "spectrum"
+          ? ![0, 10, 31].includes(v.length) ||
+            v.some((x) => !Number.isFinite(x) || Math.abs(x) > 150)
+          : v.length > 5000 ||
+            v.some(
+              (row) =>
+                !Array.isArray(row) ||
+                row.length !== 4 ||
+                row.some(
+                  (x, i) =>
+                    !Number.isFinite(x) ||
+                    x < 0 ||
+                    x > [30000, 180, 90, 120][i],
+                ),
+            ))
+      )
+        throw Error("Invalid speaker data");
+    }
+    let freq,
+      kind,
+      active,
+      absorption,
+      decay,
+      reverbEnergy,
+      people,
+      retention,
+      hybrid;
+    const passbands = new WeakMap();
+    const energy = (db) => 10 ** (db / 10),
+      db = (e) => 10 * Math.log10(e);
+    function prepare() {
+      syncPanel();
+      freq = +$("frequency").value;
+      kind = !freq
+        ? "Broadband"
+        : select("frequency") <= 10
+          ? "Octave"
+          : "Third octave";
+      $("manual").hidden = select("verb") !== 1;
+      $("profileRow").hidden = select("verb") !== 2;
+      p.capacity = Math.round(p.capacity);
+      p.occupied = clamp(Math.round(p.occupied), 0, p.capacity);
+      let peopleInput = document.querySelector("[data-key=occupied]");
+      peopleInput.max = p.capacity;
+      if (+peopleInput.value !== p.occupied) peopleInput.value = p.occupied;
+      for (let b of p.blocks) {
+        b.x = clamp(b.x, 0, p.w - 0.1);
+        b.y = clamp(b.y, 0, p.d - 0.1);
+        b.w = Math.max(0.1, Math.min(b.w, p.w - b.x));
+        b.d = Math.max(0.1, Math.min(b.d, p.d - b.y));
+      }
+      p.fill = p.capacity ? (100 * p.occupied) / p.capacity : 0;
+      let vol = p.volume || p.w * p.d * p.height;
+      let base = [
+        null,
+        p.rt,
+        p.profile?.results.find((b) => b.hz === freq && b.kind === kind)?.rt,
+      ][select("verb")];
+      active = p.blocks.map((b) => ({
+        ...b,
+        w: Math.max(0, Math.min(b.w, p.w - b.x)),
+        d: Math.max(0, Math.min(b.d, p.d - b.y)),
+        fraction: p.fill / 100,
+      }));
+      let seats = active.reduce((n, b) => n + b.w * b.d * b.density, 0);
+      for (let b of active)
+        b.density = seats ? (b.density * p.capacity) / seats : 0;
+      let coefficients = select("audienceSet")
+        ? [0.29, 0.43, 0.51, 0.68, 0.71, 0.73]
+        : [0.15, 0.25, 0.4, 0.5, 0.55, 0.55];
+      let extra = 0;
+      people = 0;
+      for (let b of active) {
+        let count = b.w * b.d * b.density * b.fraction;
+        people += count;
+        extra +=
+          count *
+          coefficients[
+            clamp(Math.round(Math.log2((freq || 1000) / 125)), 0, 5)
+          ] *
+          (b.soft ? 0.5 : 1);
+      }
+      let perPerson =
+        coefficients[clamp(Math.round(Math.log2((freq || 1000) / 125)), 0, 5)];
+      if (!seats) extra = p.occupied * perPerson;
+      people = p.occupied;
+      let surface = 2 * (p.w * p.d + p.height * (p.w + p.d));
+      let equivalent = base ? (0.161 * vol) / base + extra : 0;
+      absorption = surface * Math.expm1(equivalent / surface);
+      decay = base ? (0.161 * vol) / equivalent : 0;
+      retention = Math.exp(-equivalent / surface);
+      hybrid = !!base && !select("reflections");
+      reverbEnergy = 0;
+      for (let s of p.s) {
+        let weights = thirds.map((f, i) => {
+          if (f < s.low || f > s.high) return 0;
+          let j =
+            s.spectrum?.length === 10
+              ? clamp(Math.floor((i - 1) / 3), 0, 9)
+              : i;
+          return energy(s.spectrum?.[j] ?? 0);
+        });
+        let sum = weights.reduce((a, b) => a + b, 0);
+        let center = thirds.indexOf(freq);
+        let parts = [];
+        let variable = select("radiation") === 1;
+        for (let i = 0; i < thirds.length; i++) {
+          if (
+            !weights[i] ||
+            (freq && Math.abs(i - center) > (kind === "Octave" ? 1 : 0))
+          )
+            continue;
+          let hz = thirds[i];
+          let centerHz = 1000 * 10 ** ((i - 17) / 10),
+            edge = 10 ** 0.05;
+          parts.push({
+            index: i,
+            width: centerHz * (edge - 1 / edge),
+            mid: (centerHz * (edge + 1 / edge)) / 2,
+            hz,
+            power: (energy(s.level) * weights[i]) / sum,
+            scale: variable
+              ? Math.min(1.6, (hz / 1000) ** (hz < 1000 ? 1.4 : 0.2))
+              : 1,
+            shadow: Math.sqrt(hz / 1000),
+            polar: variable && s.polar?.length ? s.polar : null,
+          });
+        }
+        passbands.set(s, parts);
+        s.band = db(parts.reduce((total, b) => total + b.power, 0));
+        if (s.on && base)
+          reverbEnergy +=
+            (energy(s.band) * 16 * Math.PI) / ((s.q || 8) * absorption);
+      }
+      $("info").textContent =
+        vol.toFixed(1) +
+        " m³ · " +
+        people.toFixed(0) +
+        " occupied / " +
+        p.capacity +
+        " seats\n" +
+        (base
+          ? "RT baseline " + base.toFixed(2) + " → " + decay.toFixed(2) + " s"
+          : select("verb")
+            ? "No valid RT for this band"
+            : "Reverb off");
+    }
+    function pathLoss(s, x, y, z) {
+      let paths = [];
+      for (let b of active) {
+        if (!b.fraction) continue;
+        let lo = 0,
+          hi = 1;
+        for (let [a, end, min, max] of [
+          [s.x, x, b.x, b.x + b.w],
+          [s.y, y, b.y, b.y + b.d],
+          [s.z, z, 0, b.body],
+        ]) {
+          if (a === end) {
+            if (a < min || a > max) hi = -1;
+            continue;
+          }
+          let u = (min - a) / (end - a),
+            v = (max - a) / (end - a);
+          lo = Math.max(lo, Math.min(u, v));
+          hi = Math.min(hi, Math.max(u, v));
+        }
+        if (hi > lo)
+          paths.push(
+            (hi - lo) *
+              Math.hypot(x - s.x, y - s.y, z - s.z) *
+              1.2 *
+              b.density *
+              b.fraction,
+          );
+      }
+      return paths;
+    }
+    function polarLoss(b, h, v) {
+      let best = Infinity,
+        loss = 0;
+      for (let [f, a, e, l] of b.polar) {
+        let score =
+          (90 * Math.log2(b.hz / (f || 1))) ** 2 +
+          (Math.abs(h) - a) ** 2 +
+          (Math.abs(v) - e) ** 2;
+        if (score < best) {
+          best = score;
+          loss = l;
+        }
+      }
+      return loss;
+    }
+    function firstOrder(s, x, y, z) {
+      return (
+        retention *
+        (source(s, -x, y, z, null, true) +
+          source(s, 2 * p.w - x, y, z, null, true) +
+          source(s, x, -y, z, null, true) +
+          source(s, x, 2 * p.d - y, z, null, true) +
+          source(s, x, y, -z, null, true) +
+          source(s, x, y, 2 * p.height - z, null, true))
+      );
+    }
+    function calculate(x, y, z, details) {
+      if (metric >= 7 && !details) {
+        let delta = residual(x, y, z);
+        return metric === 7 ? delta : phaseAt(delta);
+      }
+      let paths = [],
+        combine = coherent || metric === 6;
+      let direct = 0,
+        early = 0;
+      let reflect = hybrid && (details || (metric > 0 && metric < 6));
+      for (let s of p.s) {
+        if (!s.on) continue;
+        if (!Number.isFinite(s.band)) {
+          if (details) details.push(s.name + " · outside passband");
+          continue;
+        }
+        let amplitude = combine ? new Float64Array(31) : null;
+        direct += source(s, x, y, z, details, false, amplitude);
+        if (combine) paths.push({ s, time: arrival(s, x, y, z), amplitude });
+        if (reflect) early += firstOrder(s, x, y, z);
+      }
+      let baseline = direct;
+      if (combine && baseline) {
+        let combined = Math.max(0, baseline + interference(paths));
+        let change = db(Math.max(1e-12, combined / baseline));
+        if (details)
+          details.push(
+            "Coherent change · " + format(change) + " relative to independent",
+          );
+        if (metric === 6) return change;
+        if (coherent) direct = Math.max(baseline * 1e-12, combined);
+      }
+      let reflected = hybrid ? early + retention * reverbEnergy : reverbEnergy;
+      if (details && hybrid)
+        details.push(
+          "First reflections " +
+            format(db(early)) +
+            " · late " +
+            format(db(retention * reverbEnergy)),
+        );
+      if (!direct) return -Infinity;
+      if (details && decay)
+        details.push(
+          "Reflections · total uplift +" +
+            db(1 + reflected / direct).toFixed(1) +
+            " dB here",
+        );
+      let ratio = direct / reflected;
+      let clarity = (t) =>
+        db((ratio + 1) / Math.exp((-13.81551 * t) / decay) - 1);
+      let values = [
+        db(direct),
+        db(direct + reflected),
+        db(reflected),
+        db(ratio),
+        clarity(0.05),
+        clarity(0.08),
+      ];
+      if (details)
+        details.push(
+          values
+            .map(
+              (v, i) =>
+                ["Direct", "Total", "Rev", "D/R", "C50", "C80"][i] +
+                " " +
+                format(!decay && i > 1 ? NaN : v),
+            )
+            .join(" · "),
+        );
+      return select("metric") > 1 && !decay ? NaN : values[select("metric")];
+    }
+    const format = (v) => (Number.isFinite(v) ? v.toFixed(1) + " dB" : "—");
+    spl = (x, y) =>
+      calculate(x, y, y < p.stage ? p.stageHeight + p.stageEar : p.ear);
+    let panX=0, panY=0, hand=false, gesture=null, az = 0.6,
+      elev = 0.65;
+    function scene() {
+      markers = [];
+      let c = $("scene"),
+        side = select("view") === 1;
+      c.width = c.clientWidth * 1.5;
+      c.height = 720;
+      let g = c.getContext("2d"),
+        k =
+          ((Math.min(c.width, 700) * 0.86) / Math.hypot(p.w, p.d, p.height)) *
+          +$("zoom").value;
+      function project(x, y, z) {
+        x -= p.w / 2;
+        y -= p.d / 2;
+        z -= p.height / 2;
+        return [
+          c.width / 2 + (side ? 0 : panX) + k * (side ? y : x * Math.cos(az) - y * Math.sin(az)),
+          360 + (side ? 0 : panY) +
+            k *
+              (side
+                ? -z
+                : (x * Math.sin(az) + y * Math.cos(az)) * Math.sin(elev) -
+                  z * Math.cos(elev)),
+        ];
+      }
+      function polygon(points, color, fill = false) {
+        g.beginPath();
+        points.forEach((pt) => g.lineTo(...project(...pt)));
+        g.strokeStyle = g.fillStyle = color;
+        if (fill) g.fill();
+        g.stroke();
+      }
+      function rect(x, y, w, d, z) {
+        return [
+          [x, y, z],
+          [x + w, y, z],
+          [x + w, y + d, z],
+          [x, y + d, z],
+          [x, y, z],
+        ];
+      }
+      for (let z of [0, p.height]) polygon(rect(0, 0, p.w, p.d, z), "#647a90");
+      for (let [x, y] of rect(0, 0, p.w, p.d, 0))
+        polygon(
+          [
+            [x, y, 0],
+            [x, y, p.height],
+          ],
+          "#647a90",
+        );
+      let step = p.d / 100,
+        dx = (side ? p.height : p.w) / 60;
+      for (let i = 0; i < 100; i++)
+        for (let j = 0; j < 60; j++) {
+          let y = i * step,
+            x = j * dx,
+            z = y < p.stage ? p.stageHeight + p.stageEar : p.ear;
+          let v = side
+            ? calculate(xyz.x, y + step / 2, x + dx / 2)
+            : spl(x + dx / 2, y + step / 2);
+          let pts = side
+            ? [
+                [0, y, x],
+                [0, y + step, x],
+                [0, y + step, x + dx],
+                [0, y, x + dx],
+              ]
+            : rect(x, y, dx, step, z);
+          polygon(pts, "rgb(" + shade(v).join(",") + ")", true);
+        }
+      if (p.mesh)
+        for (let [i, j] of p.mesh.edges)
+          polygon([p.mesh.vertices[i], p.mesh.vertices[j]], "#b2edf56b");
+      for (let b of active) polygon(rect(b.x, b.y, b.w, b.d, b.body), "white");
+      for (let s of p.s)
+        if (s.on) {
+          let a = s.yaw * rad,
+            t = s.tilt * rad;
+          function ray(h, v) {
+            let f = Math.cos(h) * Math.cos(v),
+              r = Math.sin(h) * Math.cos(v),
+              u = Math.sin(v),
+              forward = f * Math.cos(t) + u * Math.sin(t);
+            return [
+              s.x + 4 * (forward * Math.sin(a) + r * Math.cos(a)),
+              s.y + 4 * (forward * Math.cos(a) - r * Math.sin(a)),
+              s.z + 4 * (u * Math.cos(t) - f * Math.sin(t)),
+            ];
+          }
+          let origin = [s.x, s.y, s.z],
+            ring = [];
+          for (let i = 0; i <= 40; i++) {
+            let angle = (i * Math.PI) / 20,
+              pt = ray(
+                ((s.h * rad) / 2) * Math.cos(angle),
+                ((s.v * rad) / 2) * Math.sin(angle),
+              );
+            ring.push(pt);
+            if (i % 10 === 0) polygon([origin, pt], "#ffffff88");
+          }
+          polygon(ring, "#ffffffaa");
+          polygon([origin, ray(0, 0)], "white");
+          g.fillStyle = "white";
+          g.font = "18px sans-serif";
+          let [sx, sy] = project(...origin);
+          markers.push({ sx, sy, s });
+          g.beginPath();
+          g.arc(sx, sy, 8, 0, 2 * Math.PI);
+          g.fillStyle = "#11273a";
+          g.fill();
+          g.strokeStyle = "white";
+          g.stroke();
+          g.fillStyle = "white";
+          g.fillText(s.name, sx + 11, sy);
+        }
+      g.fillStyle = "#fff";
+      g.fillText("✚", ...project(xyz.x, xyz.y, xyz.z));
+    }
+    const viewport=$("scene");
+    function cameraCursor(){
+      viewport.style.cursor=select("view")!==2?"default":gesture?"grabbing":hand?"grab":"move";
+    }
+    viewport.onpointermove=e=>{
+      if(!gesture || gesture.id!==e.pointerId || select("view")!==2)return;
+      const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+      if(gesture.pan){
+        const r=viewport.getBoundingClientRect();
+        panX=gesture.px+dx*viewport.width/r.width;
+        panY=gesture.py+dy*viewport.height/r.height;
+      }else{
+        az=gesture.az-dx*.01;
+        elev=clamp(gesture.elev+dy*.01,.05,1.55);
+      }
+      scene();
+    };
+    viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=e=>{
+      if(gesture?.id===e.pointerId){gesture=null;cameraCursor()}
+    };
+    const plan = draw;
+    draw = function () {
+      prepare();
+      displayAlignment();
+      let details = [];
+      calculate(xyz.x, xyz.y, xyz.z, details);
+      $("readout").textContent =
+        details.join("\n") || "No active sources in band";
+      $("map").style.display = select("view") ? "none" : "block";
+      $("scene").hidden = !select("view");
+      plan();
+      if (select("view")) scene();
+    };
+    function shade(v) {
+      if (!Number.isFinite(v)) return [30, 40, 55];
+      return mode
+        ? v < p.targetLo
+          ? [36, 86, 176]
+          : v > p.targetHi
+            ? [228, 61, 70]
+            : [66, 207, 120]
+        : color(v);
+    }
+    $("export").onclick = () =>
+      download(
+        $(select("view") ? "scene" : "map").toDataURL(),
+        "venue-coverage.png",
+      );
+    const save = $("save").onclick;
+    $("save").onclick = () => {
+      update();
+      p.version = 2;
+      save();
+    };
+    function check(q, defs) {
+      for (let [key, , min, max] of defs)
+        if (
+          q[key] != null &&
+          (!Number.isFinite(q[key]) || q[key] < min || q[key] > max)
+        )
+          throw Error(key);
+    }
+    function restore(q) {
+      if (q.version && q.version !== 2) throw Error("Unknown version");
+      check(q, settings);
+      check(q, [
+        ["speed", "", 300, 380],
+        ["ref", "", -1, 99],
+        ["tower", "", -1, 99],
+      ]);
+      if (
+        q.seat &&
+        (!Number.isFinite(q.seat.x) ||
+          !Number.isFinite(q.seat.y) ||
+          q.seat.x < 0 ||
+          q.seat.y < 0)
+      )
+        throw Error("Invalid alignment seat");
+      $("ref").source = $("tower").source = null;
+      picking = false;
+      if (q.mesh) validateMesh(q.mesh);
+      expanded = null;
+      if (q.profile) validProfile(q.profile);
+      for (let b of q.blocks || []) {
+        check(b, seating);
+        if (seating.some(([k]) => b[k] == null)) throw Error("Block");
+      }
+      if (q.blocks != null && !Array.isArray(q.blocks)) throw Error("Blocks");
+      for (let s of q.s) {
+        check(s, [["q", "", 0.1, 500], ...rangeFields, ...delayFields]);
+        if ((s.low ?? 20) > (s.high ?? 20000)) throw Error("Frequency range");
+        for (let key of ["polar", "spectrum"])
+          if (s[key] != null) validateData(key, s[key]);
+      }
+      controls.forEach(
+        (id, i) =>
+          ($(id).selectedIndex = clamp(
+            parseInt(q.options?.[i]) || 0,
+            0,
+            $(id).options.length - 1,
+          )),
+      );
+      full = q.scope !== false;
+      mode = q.display === 1 ? 1 : 0;
+      $("scope").textContent = full
+        ? "Coverage: full room"
+        : "Coverage: audience only";
+      $("mode").textContent = mode ? "View: target range" : "View: SPL";
+    }
+    let expanded = null,
+      markers = [],
+      blockDrag = null;
+    const rangeFields = [
+      ["low", "Low limit Hz", 20, 20000, 1],
+      ["high", "High limit Hz", 20, 20000, 1],
+    ];
+    function syncFrequency() {
+      let advanced = select("resolution") === 1;
+      p.advanced = advanced;
+      $("slider").max = advanced ? thirds.length : bands.length;
+      $("slider").value = select("frequency")
+        ? select("frequency") - (advanced ? 10 : 0)
+        : 0;
+      $("hz").textContent = +$("frequency").value
+        ? $("frequency").value + " Hz"
+        : "Broadband";
+    }
+    $("slider").oninput = () => {
+      let index = +$("slider").value;
+      $("frequency").selectedIndex =
+        index && select("resolution") ? index + 10 : index;
+      syncFrequency();
+      update();
+    };
+    $("resolution").onchange = () => {
+      let grid = select("resolution") ? thirds : bands,
+        f = +$("frequency").value;
+      $("slider").max = grid.length;
+      $("slider").value = f
+        ? 1 +
+          grid.indexOf(
+            grid.reduce((a, b) =>
+              Math.abs(Math.log(f / a)) <= Math.abs(Math.log(f / b)) ? a : b,
+            ),
+          )
+        : 0;
+      $("slider").oninput();
+    };
+    $("milliseconds").oninput = (e) => {
+      if (e.target.value) {
+        p.rt = clamp(+e.target.value, 50, 30000) / 1000;
+        update();
+      }
+    };
+    $("milliseconds").onchange = (e) =>
+      (e.target.value = Math.round(p.rt * 1000));
+    $("radiation").selectedIndex = 1;
+    function reveal(i) {
+      activate("Sources");
+      selected = i;
+      expanded = p.s[i];
+      $("rack").open = true;
+      let items = document.querySelectorAll(".speaker");
+      items.forEach((el, j) => {
+        el.open = i === j;
+        el.classList.toggle("active", i === j);
+      });
+      items[i]?.scrollIntoView({ block: "nearest" });
+    }
+    $("scene").onpointerdown = (e) => {
+      if(!e.isPrimary || e.button!==0)return;
+      if(select("view")===2){
+        gesture={id:e.pointerId,x:e.clientX,y:e.clientY,az,elev,px:panX,py:panY,pan:hand||e.shiftKey};
+        viewport.setPointerCapture(e.pointerId);
+        cameraCursor();
+        if(gesture.pan)return;
+      }
+      let rect = e.currentTarget.getBoundingClientRect(),
+        x = ((e.clientX - rect.left) * e.currentTarget.width) / rect.width,
+        y = ((e.clientY - rect.top) * e.currentTarget.height) / rect.height;
+      let hit = markers.find((m) => Math.hypot(m.sx - x, m.sy - y) < 22);
+      if (hit) reveal(p.s.indexOf(hit.s));
+    };
+    const corners = (b) => [
+      [b.x, b.y],
+      [b.x + b.w, b.y],
+      [b.x, b.y + b.d],
+      [b.x + b.w, b.y + b.d],
+    ];
+    const canvas = $("map"),
+      startSpeaker = canvas.onpointerdown,
+      moveSpeaker = canvas.onpointermove;
+    canvas.onpointerdown = (e) => {
+      let [x, y] = point(e);
+      if (picking) {
+        if (x >= 0 && x <= p.w && y >= 0 && y <= p.d) {
+          p.seat = { x, y };
+          picking = false;
+          update();
+        }
+        return;
+      }
+      let hits = active
+        .map((b, i) => ({
+          b,
+          i,
+          corner: corners(b).findIndex(
+            ([u, v]) => Math.hypot(x - u, y - v) * layout.k < 10,
+          ),
+        }))
+        .reverse();
+      let hit = hits.find((h) => h.corner >= 0);
+      if (!hit) {
+        startSpeaker(e);
+        if (drag >= 0) return;
+        hit = hits.find(
+          ({ b }) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.d,
+        );
+      }
+      if (hit) {
+        blockDrag = { ...hit, x, y };
+        canvas.setPointerCapture(e.pointerId);
+      }
+    };
+    canvas.onpointermove = (e) => {
+      if (!blockDrag) return moveSpeaker(e);
+      let [x, y] = point(e),
+        { b, i, corner } = blockDrag,
+        target = p.blocks[i];
+      if (corner < 0) {
+        target.x = clamp(b.x + x - blockDrag.x, 0, p.w - b.w);
+        target.y = clamp(b.y + y - blockDrag.y, 0, p.d - b.d);
+        target.w = b.w;
+        target.d = b.d;
+      } else {
+        let [u, v] = corners(b)[3 - corner];
+        x = corner % 2 ? clamp(x, u + 0.1, p.w) : clamp(x, 0, u - 0.1);
+        y = corner >= 2 ? clamp(y, v + 0.1, p.d) : clamp(y, 0, v - 0.1);
+        Object.assign(target, {
+          x: Math.min(u, x),
+          y: Math.min(v, y),
+          w: Math.abs(x - u),
+          d: Math.abs(y - v),
+        });
+      }
+      queue();
+    };
+    canvas.onpointerup = canvas.onpointercancel = () => {
+      if (blockDrag) {
+        let b = p.blocks[blockDrag.i];
+        for (let key of ["x", "y", "w", "d"])
+          b[key] = Number(b[key].toFixed(3));
+        blockDrag = null;
+        renderControls();
+        update();
+      } else stop();
+    };
+    function validateMesh(mesh) {
+      if (
+        typeof mesh.name !== "string" ||
+        !Array.isArray(mesh.vertices) ||
+        !Array.isArray(mesh.edges) ||
+        mesh.vertices.length > 100000 ||
+        mesh.edges.length > 150000 ||
+        mesh.vertices.some(
+          (v) =>
+            !Array.isArray(v) || v.length !== 3 || !v.every(Number.isFinite),
+        ) ||
+        mesh.edges.some(
+          (e) =>
+            !Array.isArray(e) ||
+            e.length !== 2 ||
+            e.some(
+              (i) => !Number.isInteger(i) || i < 0 || i >= mesh.vertices.length,
+            ),
+        )
+      )
+        throw Error("Invalid or oversized mesh");
+    }
+    $("obj").onchange = async (e) => {
+      try {
+        let file = e.target.files[0];
+        if (!file) return;
+        if (file.size > 16000000)
+          throw Error("Export a simplified OBJ under 16 MB.");
+        let vertices = [],
+          edges = [],
+          seen = new Set(),
+          scale = +$("scale").value,
+          yUp = select("axis");
+        for (let line of (await file.text()).split(/\r?\n/)) {
+          let [key, ...parts] = line.split("#")[0].trim().split(/\s+/);
+          if (key === "v") {
+            let [x, y, z] = parts.map((n) => Number(n) * scale);
+            vertices.push(yUp ? [x, -z, y] : [x, y, z]);
+          }
+          if (key === "f" || key === "l") {
+            let ids = parts.map((t) => {
+              let n = Number(t.split("/")[0]);
+              return n < 0 ? vertices.length + n : n - 1;
+            });
+            if (key === "f") ids.push(ids[0]);
+            for (let i = 1; i < ids.length; i++) {
+              let a = ids[i - 1],
+                b = ids[i],
+                id = Math.min(a, b) + "/" + Math.max(a, b);
+              if (!seen.has(id)) {
+                seen.add(id);
+                edges.push([a, b]);
+              }
+            }
+          }
+          if (vertices.length > 100000 || edges.length > 150000)
+            throw Error("Simplify OBJ to 100k vertices and 150k edges.");
+        }
+        let mesh = { name: file.name, vertices, edges };
+        validateMesh(mesh);
+        if (!edges.length) throw Error("OBJ needs faces or line segments.");
+        let [w, d, height] = [0, 1, 2].map((i) => {
+          let min = Infinity,
+            max = -Infinity;
+          for (let v of vertices) {
+            min = Math.min(min, v[i]);
+            max = Math.max(max, v[i]);
+          }
+          for (let v of vertices) v[i] -= min;
+          return max - min;
+        });
+        if (w < 2 || w > 100 || d < 2 || d > 150 || height < 1 || height > 100)
+          throw Error(
+            "Check axis and units. Supported bounds 2–100 × 2–150 × 1–100 m.",
+          );
+        if (
+          !confirm(
+            "Apply " +
+              [w, d, height].map((n) => n.toFixed(2)).join(" × ") +
+              " m? This replaces room dimensions and resets the volume override.",
+          )
+        )
+          return;
+        Object.assign(p, { mesh, w, d, height, volume: 0 });
+        normalize();
+        $("view").selectedIndex = 2;
+        renderControls();
+        update();
+      } catch (err) {
+        $("meshStatus").textContent = err.message;
+      } finally {
+        e.target.value = "";
+      }
+    };
+    $("removeMesh").onclick = () => {
+      delete p.mesh;
+      renderControls();
+      update();
+    };
+
+    const side = document.querySelector("aside");
+    const [heading, model, room, rack, mesh, files] = side.children;
+    const [acoustics, audience, notes] = model.children;
+    const tabs = document.createElement("nav");
+    side.prepend(tabs);
+    const groups = {};
+    function tab(name, items) {
+      const pane = document.createElement("div"),
+        button = document.createElement("button");
+      groups[name] = { pane, button };
+      button.textContent = name;
+      button.onclick = () => activate(name);
+      tabs.append(button);
+      side.append(pane);
+      pane.append(...items);
+    }
+    function activate(name) {
+      for (let [key, g] of Object.entries(groups)) {
+        g.pane.hidden = key !== name;
+        g.button.classList.toggle("chosen", key === name);
+      }
+      if (name === "Sources") rack.open = true;
+      if (name !== "Delay") picking = false;
+      displayAlignment();
+      side.scrollTop = 0;
+    }
+    const alignment = document.createElement("div");
+    alignment.innerHTML = `<h2>Align a delay tower</h2>
+<label>Reference<select id="ref"></select></label>
+<label>Delay tower<select id="tower"></select></label>
+<label>Sound speed · m/s<input id="speed" type=number min=300 max=380 value=343 step=.1></label>
+<p>Pick a seat where both systems cover the audience. The plan uses ear height. Choose another point to compare the result.</p>
+<button id="pick">Pick on plan</button> <button id="clearSeat">Clear point</button>
+<div id="timing"></div>
+<button id="apply">Apply tower delay</button>
+<button id="residual">Map residual</button>
+<p>Residual = tower arrival − reference arrival. Blue arrives early, green aligns and red arrives late. The phase readout includes polarity and phase trim. Verify crossover and DSP latency with a measurement.</p>`;
+    const array = document.createElement("details");
+    array.innerHTML = `<summary>Build a subwoofer array</summary>
+<label>Layout<select id="pattern"><option>Centre row</option><option>Left / right</option><option>Cardioid pair</option><option>End-fire</option><option>Gradient pairs</option><option>Curved arc</option><option>Electronic arc</option><option>Flown row</option></select></label>
+<div id="parameters"></div><small id="design"></small>
+<button id="build">Add array</button><p id="arrayStatus"></p>
+<small>Generic omnidirectional 25–125 Hz elements. Arrays face the rear of the room (+Y). Adjust individual levels, limits and positions under Speakers. Flown describes acoustic coordinates only.</small>`;
+    const reverbGroup = document.createElement("details");
+    reverbGroup.innerHTML = "<summary>Reverb & audience</summary>";
+    acoustics.querySelector("summary").after($("metric").parentElement);
+    acoustics.append(reverbGroup);
+    reverbGroup.append(
+      $("verb").parentElement,
+      $("manual"),
+      $("profileRow"),
+      $("reflections").parentElement,
+      $("audienceSet").parentElement,
+      $("audienceSet").parentElement.nextElementSibling,
+    );
+    acoustics.append($("info"));
+    const mapping = document.createElement("div");
+    mapping.innerHTML = `<label>Summation<select id="sum"><option>Independent</option><option>Coherent groups</option></select></label>
+<small>Same group = same signal. Independent groups add by energy. Interference shows the coherent change in direct level.</small>`;
+    acoustics.querySelector("summary").textContent = "Coverage";
+    $("metric").closest("label").after(mapping);
+    $("metric").add(new Option("Interference · dB"));
+    $("metric").add(new Option("Tower residual · ms"));
+    $("metric").add(new Option("Pair phase · degrees"));
+    const roomGroup = document.createElement("div");
+    roomGroup.append(
+      heading,
+      $("settings"),
+      $("settings").nextElementSibling,
+      room,
+    );
+    const project = document.createElement("div");
+    project.append(files, mesh, notes, $("reset"));
+    files.open = true;
+    tab("Map", [acoustics]);
+    tab("Room", [roomGroup, audience]);
+    tab("Sources", [array, rack]);
+    tab("Delay", [alignment]);
+    tab("Files", [project]);
+    const topbar = document.querySelector("section .actions");
+    topbar.prepend($("view"));
+    const zoomLabel = document.createElement("label");
+    zoomLabel.append("Zoom", $("zoom"));
+    const cameraTools=document.createElement("div");
+    cameraTools.id="cameraTools";
+    const icon=(id,name,path)=>`<button id="${id}" aria-label="${name}" title="${name}" aria-pressed="${id==='orbit'}"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${path}</svg></button>`;
+    cameraTools.innerHTML=icon('orbit','Orbit','<circle cx="12" cy="12" r="6"/><path d="M19 9c6 0 4 5-6 7S0 15 3 12l2-2m-4 0h4v4"/>')+
+      icon('hand','Hand','<path d="M6 13V6a1.6 1.6 0 0 1 3.2 0v5-7.5a1.6 1.6 0 0 1 3.2 0V11 5a1.6 1.6 0 0 1 3.2 0v7-4a1.6 1.6 0 0 1 3.2 0v7a7 7 0 0 1-12 5l-5-7a1.7 1.7 0 0 1 2.6-2z"/>');
+    topbar.insertAdjacentHTML('beforeend','<button id="home3d" title="Restore centre, rotation and zoom">Reset view</button>');
+    const frame=document.createElement('div'),dock=document.createElement('div');
+    frame.style.position='relative';
+    dock.id='viewDock';
+    viewport.before(frame);
+    frame.append(viewport,dock);
+    dock.append(cameraTools,zoomLabel);
+    function setHand(value){
+      hand=value;
+      $("hand").setAttribute("aria-pressed",String(hand));
+      $("orbit").setAttribute("aria-pressed",String(!hand));
+      cameraCursor();
+    }
+    $("hand").onclick=()=>setHand(true);
+    $("orbit").onclick=()=>setHand(false);
+    $("home3d").onclick=()=>{
+      panX=panY=0;az=.6;elev=.65;$("zoom").value=1;scene();
+    };
+    for (let child of [...$("scene").parentElement.childNodes]) {
+      if (child.nodeType === Node.TEXT_NODE) child.remove()
+    }
+    $("coords").closest("details").open = false;
+    const more = document.querySelector("section p.muted");
+    if (more) notes.append(more);
+    const liveLabel = document.createElement("strong");
+    topbar.after(liveLabel);
+    const delayFields = [
+      ["delay", "Delay ms", 0, 2000, 0.01],
+      ["phase", "Phase trim °", -180, 180, 1],
+      ["group", "Signal group", 1, 100, 1],
+    ];
+    let picking = false,
+      coherent = false,
+      metric = 0,
+      speed = 343;
+    const presets = {
+      count: 4,
+      spacing: 1,
+      center: 6,
+      front: 3,
+      z: 0.5,
+      tune: 80,
+      arc: 60,
+      level: 100,
+    };
+    const config = [
+      ["count", "Elements / pairs", 2, 16, 1],
+      ["spacing", "Spacing m", 0.1, 100, 0.01],
+      ["center", "Centre X m", 0, 100, 0.1],
+      ["front", "Front edge Y m", 0, 150, 0.1],
+      ["z", "Height m", 0.2, 20, 0.1],
+      ["tune", "Design Hz", 25, 125, 1],
+      ["arc", "Arc width °", 5, 160, 1],
+      ["level", "Each · dB at 1 m", 40, 140, 1],
+    ];
+    function describe() {
+      const type = select("pattern"),
+        quarter = speed / (4 * presets.tune);
+      for (let el of $("parameters").querySelectorAll("input")) {
+        let k = el.dataset.key;
+        el.parentElement.hidden =
+          (k === "count" && [1, 2].includes(type)) ||
+          (k === "spacing" && [2, 3].includes(type)) ||
+          (k === "arc" && ![5, 6].includes(type)) ||
+          (k === "tune" && ![2, 3, 4].includes(type));
+      }
+      $("design").textContent = [2, 3, 4].includes(type)
+        ? "Quarter wave · " +
+          quarter.toFixed(3) +
+          " m / " +
+          (250 / presets.tune).toFixed(3) +
+          " ms. " +
+          (type === 3
+            ? "Forward elements delayed."
+            : "Rear element delayed and inverted.")
+        : "Spacing is measured between acoustic centres.";
+    }
+    for (let f of config) field($("parameters"), presets, f, describe);
+    $("pattern").onchange = () => {
+      let t = select("pattern");
+      Object.assign(presets, {
+        center: p.w / 2,
+        front:
+          t === 3
+            ? Math.max(
+                p.stage,
+                ((presets.count - 1) * speed) / (4 * presets.tune),
+              )
+            : p.stage,
+        z: t === 7 ? Math.min(4, p.height * 0.8) : 0.5,
+        spacing: t === 1 ? Math.max(0.1, p.w - 2) : 1,
+      });
+      for (let el of $("parameters").querySelectorAll("input"))
+        el.value = presets[el.dataset.key];
+      describe();
+    };
+    $("build").onclick = () => {
+      let type = select("pattern"),
+        n = [1, 2].includes(type) ? 2 : Math.round(presets.count);
+      let { spacing, center, front, z, tune, arc, level } = presets;
+      let depth = speed / (4 * tune),
+        angle = arc * rad,
+        radius = (spacing * (n - 1)) / angle;
+      let items = [],
+        name = $("pattern").value;
+      function add(x, y, delay, invert = false) {
+        items.push({
+          name: name + " " + (items.length + 1),
+          x,
+          y,
+          z,
+          yaw: 0,
+          tilt: 0,
+          h: 360,
+          v: 180,
+          level,
+          on: true,
+          low: 25,
+          high: 125,
+          q: 1,
+          omni: true,
+          delay,
+          phase: 0,
+          invert,
+          group: 1,
+        });
+      }
+      for (let i = 0; i < n; i++) {
+        let offset = i - (n - 1) / 2,
+          x = center + offset * spacing,
+          theta = (angle * offset) / (n - 1);
+        let setback = radius * (1 - Math.cos(theta));
+        if (type === 2)
+          add(center, front - i * depth, (i * 250) / tune, i === 1);
+        else if (type === 3)
+          add(center, front - i * depth, ((n - 1 - i) * 250) / tune);
+        else if (type === 4) {
+          add(x, front, 0);
+          add(x, front - depth, 250 / tune, true);
+        } else if (type === 5)
+          add(center + radius * Math.sin(theta), front - setback, 0);
+        else if (type === 6) add(x, front, (1000 * setback) / speed);
+        else add(x, front, 0);
+      }
+      if (
+        items.length + p.s.length > 100 ||
+        items.some(
+          (s) => s.x < 0 || s.x > p.w || s.y < 0 || s.y > p.d || s.z > p.height,
+        )
+      ) {
+        $("arrayStatus").textContent =
+          "Array exceeds room bounds or 100 sources. Adjust spacing, count, Y or height.";
+        return;
+      }
+      p.s.push(...items);
+      $("sum").selectedIndex = 1;
+      $("arrayStatus").textContent =
+        "Added " +
+        items.length +
+        " subs in group 1. Coherent summation enabled.";
+      renderControls();
+      update();
+    };
+    function routing() {
+      p.speed ??= 343;
+      $("speed").value = p.speed;
+      for (let id of ["ref", "tower"]) {
+        let el = $(id),
+          prev = el.source;
+        el.replaceChildren(
+          ...p.s.map((s, i) => new Option(i + 1 + " · " + s.name)),
+        );
+        let index = p.s.indexOf(prev);
+        el.selectedIndex =
+          index >= 0
+            ? index
+            : Math.min(
+                p.s.length - 1,
+                p[id] >= 0 ? p[id] : id === "ref" ? 0 : 1,
+              );
+        el.source = p.s[el.selectedIndex];
+        el.onchange = () => {
+          el.source = p.s[el.selectedIndex];
+          update();
+        };
+      }
+    }
+    function distance(s, x, y, z) {
+      return Math.hypot(x - s.x, y - s.y, z - s.z);
+    }
+    function arrival(s, x, y, z) {
+      return (distance(s, x, y, z) * 1000) / speed + s.delay;
+    }
+    function trim(s) {
+      return s.phase + (s.invert ? 180 : 0);
+    }
+    function residual(x, y, z) {
+      let a = p.s[p.ref],
+        b = p.s[p.tower];
+      return !a || !b || !a.on || !b.on || a === b
+        ? NaN
+        : arrival(b, x, y, z) - arrival(a, x, y, z);
+    }
+    function phaseAt(ms) {
+      if (!freq || !Number.isFinite(ms)) return NaN;
+      let deg = trim(p.s[p.tower]) - trim(p.s[p.ref]) - 0.36 * freq * ms;
+      return ((((deg + 180) % 360) + 360) % 360) - 180;
+    }
+    function displayAlignment() {
+      $("pick").textContent = picking ? "Click a seat…" : "Pick on plan";
+      $("apply").disabled = true;
+      let a = p.s[p.ref],
+        b = p.s[p.tower],
+        pt = p.seat;
+      if (!a || !b || a === b || !a.on || !b.on) {
+        $("timing").textContent = "Choose two different active speakers.";
+        return;
+      }
+      if (!pt || !passbands.has(a) || !passbands.has(b)) {
+        $("timing").textContent = "Select an overlap position.";
+        return;
+      }
+      let x = pt.x,
+        y = pt.y,
+        z = y < p.stage ? p.stageHeight + p.stageEar : p.ear;
+      let delta = residual(x, y, z),
+        needed = b.delay - delta;
+      let row = (s) =>
+        format(db(source(s, x, y, z))) +
+        " · " +
+        distance(s, x, y, z).toFixed(2) +
+        " m · " +
+        arrival(s, x, y, z).toFixed(2) +
+        " ms";
+      let output = [
+        "Seat " +
+          x.toFixed(2) +
+          " × " +
+          y.toFixed(2) +
+          " m · ear " +
+          z.toFixed(2) +
+          " m",
+        "Reference " + row(a),
+        "Tower " + row(b),
+        "Current residual " + delta.toFixed(3) + " ms",
+        "Set tower to " + needed.toFixed(3) + " ms",
+        "Change " + (-delta).toFixed(3) + " ms",
+      ];
+      if (needed < 0)
+        output.push(
+          "Tower arrives too late even at zero. Delay the reference or move the alignment point.",
+        );
+      if (needed > 2000) output.push("Required delay exceeds 2000 ms.");
+      if (freq)
+        output.push(
+          "Phase at " +
+            freq +
+            " Hz · " +
+            phaseAt(delta).toFixed(1) +
+            "° → " +
+            phaseAt(0).toFixed(1) +
+            "°",
+        );
+      if (trim(a) !== trim(b)) output.push("Phase trim or polarity differs.");
+      if (a.group !== b.group || !coherent)
+        output.push("Timing only · pair modeled independently.");
+      if (!Number.isFinite(a.band) || !Number.isFinite(b.band))
+        output.push("A speaker is outside this band.");
+      $("timing").textContent = output.join("\n");
+      $("apply").disabled = needed < 0 || needed > 2000;
+      return needed;
+    }
+    $("clearSeat").onclick = () => {
+      delete p.seat;
+      picking = false;
+      update();
+    };
+    $("pick").onclick = () => {
+      picking = !picking;
+      $("view").selectedIndex = 0;
+      update();
+    };
+    $("apply").onclick = () => {
+      let needed = displayAlignment();
+      if (needed >= 0 && needed <= 2000) {
+        p.s[p.tower].delay = needed;
+        renderControls();
+        update();
+      }
+    };
+    $("residual").onclick = () => {
+      $("metric").selectedIndex = 7;
+      update();
+    };
+    $("speed").onchange = () => {
+      p.speed = clamp(+$("speed").value, 300, 380);
+      $("speed").value = p.speed;
+      update();
+    };
+    $("sum").onchange = update;
+    function marker(ctx, x0, y0, k) {
+      if (!p.seat) return;
+      let x = x0 + p.seat.x * k,
+        y = y0 + p.seat.y * k;
+      ctx.save();
+      for (let [i, color] of [
+        [p.ref, "#fff"],
+        [p.tower, "#ffce70"],
+      ]) {
+        let s = p.s[i];
+        if (!s) continue;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x0 + s.x * k, y0 + s.y * k);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(x, y, 6, 0, 2 * Math.PI);
+      ctx.fillStyle = "#132333";
+      ctx.fill();
+      ctx.strokeStyle = "#fff";
+      ctx.stroke();
+      ctx.restore();
+    }
+    function interference(paths) {
+      let cross = 0;
+      for (let i = 0; i < paths.length; i++)
+        for (let j = 0; j < i; j++) {
+          let a = paths[i],
+            b = paths[j];
+          if (a.s.group !== b.s.group) continue;
+          let dt = (a.time - b.time) / 1000,
+            phase = (trim(a.s) - trim(b.s)) * rad;
+          for (let band of passbands.get(a.s)) {
+            let product = a.amplitude[band.index] * b.amplitude[band.index];
+            if (!product) continue;
+            // Integrate the cross term over each rectangular third-octave passband.
+            let width = Math.PI * band.width * dt;
+            let sinc = Math.abs(width) < 1e-8 ? 1 : Math.sin(width) / width;
+            cross +=
+              2 *
+              product *
+              sinc *
+              Math.cos(2 * Math.PI * band.mid * dt - phase);
+          }
+        }
+      return cross;
+    }
+    function units() {
+      return metric === 7 ? " ms" : metric === 8 ? "°" : " dB";
+    }
+    function syncPanel() {
+      if(metric!==select("metric"))$("probe").textContent="Move over the plan to inspect the selected metric."
+      metric = select("metric");
+      coherent = select("sum") === 1;
+      speed = p.speed;
+      p.ref = select("ref");
+      p.tower = select("tower");
+      if (p.seat && (p.seat.x > p.w || p.seat.y > p.d)) p.seat = null;
+      if (metric >= 3) {
+        mode = 0;
+        $("mode").textContent = "View: SPL";
+      }
+      $("mode").hidden = metric >= 3;
+      $("within").parentElement.hidden = metric >= 3;
+      $("home3d").hidden=cameraTools.hidden=select("view")!==2;cameraCursor();
+      $("zoom").parentElement.hidden = !select("view");
+      liveLabel.textContent =
+        $("metric").value +
+        "   ·   " +
+        $("hz").textContent +
+        "   ·   " +
+        (coherent ? "Coherent groups" : "Independent");
+      if (metric === 8 && !freq)
+        liveLabel.textContent += " · Select a frequency";
+      if (metric >= 7 && (!p.s[p.ref] || !p.s[p.tower] || p.ref === p.tower))
+        liveLabel.textContent += " · Choose a pair in Delay";
+      describe();
+    }
+    controls.push("sum");
+    activate("Map");
+
+    renderControls();
+    update();
+  </script>
+</html>
